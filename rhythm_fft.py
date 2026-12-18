@@ -23,10 +23,10 @@ def fft_power(samples, sample_minutes=SAMPLE_MINUTES):
 
 
 def band_power(periods, power, target_periods=PERIODS):
-    """Sum power within ±5% of each target period, one sum per trace and target."""
+    """Sum power within ±10% of each target period, one sum per trace and target."""
     bands = []
     for target in target_periods:
-        in_band = (0.95 * target <= periods) & (periods <= 1.05 * target)
+        in_band = (0.90 * target <= periods) & (periods <= 1.10 * target)
         total = power[..., in_band].sum(axis=-1)
         bands.append(total)
     return np.stack(bands, axis=-1)

@@ -8,12 +8,18 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import LogNorm
 import numpy as np
 
-from steepness_2d_heatmaps import AMPLITUDE, AMPLITUDE_DEFAULT, LH_STEEPNESS, LH_DEFAULT
-from MODEL import START_CLOCK_H, STEP_H, WARMUP_H, simulate_endocrine
+from figure2 import AMPLITUDE_DEFAULT, LH_DEFAULT, LH_STEEPNESS as STEEPNESS
+from MODEL import (
+    SLEEP_END_CLOCK_H, SLEEP_START_CLOCK_H, START_CLOCK_H, STEP_H, WARMUP_H,
+    simulate_endocrine,
+)
 
 
 HERE = Path(__file__).resolve().parent
-PNG = HERE / "figure4.png"
+FIGURES = HERE / "results" / "figures"
+PDF = FIGURES / "figure4.pdf"
+COMPARISON_LH = 2.0
+COMPARISON_AMPLITUDE = 4.5
 FFT_DAYS = 42
 START_42_DAY_H = WARMUP_H
 STOP_H = START_42_DAY_H + FFT_DAYS * 24
@@ -29,7 +35,9 @@ def nighttime_excursions(e2, start_h):
     peak_steps = peaks + round(start_h / STEP_H)
     steps_per_day = round(24 / STEP_H)
     clock_steps = (peak_steps + round(START_CLOCK_H / STEP_H)) % steps_per_day
-    asleep = (clock_steps >= round(23 / STEP_H)) | (clock_steps < round(7 / STEP_H))
+    asleep = (clock_steps >= round(SLEEP_START_CLOCK_H / STEP_H)) | (
+        clock_steps < round(SLEEP_END_CLOCK_H / STEP_H)
+    )
     in_window = (round(START_42_DAY_H / STEP_H) <= peak_steps) & (
         peak_steps < round(STOP_H / STEP_H)
     )
@@ -64,36 +72,83 @@ def simulate_grid(pairs):
 
 
 def fold_change(pairs, medians):
-    baseline_index, = np.flatnonzero((pairs[:, 0] == LH_DEFAULT) & (pairs[:, 1] == AMPLITUDE_DEFAULT))
-    baseline = medians[baseline_index]
+    baseline = simulate_grid(np.array([[LH_DEFAULT, AMPLITUDE_DEFAULT]]))[0]
     if not np.isfinite(medians).all() or (medians <= 0).any():
         raise ValueError("Expected finite, positive median amplitudes")
-    return (medians / baseline).reshape(len(AMPLITUDE), len(LH_STEEPNESS)), baseline
+    return (medians / baseline).reshape(len(STEEPNESS), len(STEEPNESS)), baseline
 
 
 def save_figure(fold):
-    fig, ax = plt.subplots(figsize=(6, 5), layout="constrained")
-    mesh = ax.pcolormesh(LH_STEEPNESS, AMPLITUDE, fold, shading="nearest",
-                         cmap="RdBu_r", norm=LogNorm(vmin=1 / 8, vmax=8))
+    # Plot the first day from 08:00 after the same warmup for both runs.
+    days = 1
+    output_hours = days * 24
+    model = simulate_endocrine(
+        output_h=output_hours, inhibition_exponent=np.array([LH_DEFAULT, COMPARISON_LH]),
+        n_amplitude_exponent=np.array([AMPLITUDE_DEFAULT, COMPARISON_AMPLITUDE]),
+    )
+    start = round(WARMUP_H / STEP_H)
+    hours = model["time_h"][start:] - WARMUP_H
+    estradiol = model["E2"][:, start:]
+    sensitivity = model["R"][:, start:]
+
+    fig = plt.figure(figsize=(13, 10), layout="constrained")
+    panels = fig.add_gridspec(2, 2, height_ratios=(5, 4.25))
+    heatmap = panels[0, :].subgridspec(1, 3, width_ratios=(1, 3.2, 1))
+    ax = fig.add_subplot(heatmap[0, 1])
+    ax.set_box_aspect(0.95)
+    mesh = ax.pcolormesh(STEEPNESS, STEEPNESS, fold, shading="nearest",
+                         cmap="RdBu_r", norm=LogNorm(vmin=0.25, vmax=4), rasterized=True)
     ax.plot(LH_DEFAULT, AMPLITUDE_DEFAULT, "o", color="white", markeredgecolor="black",
-            clip_on=False, label=f"Baseline: LH {LH_DEFAULT:g}, amplitude {AMPLITUDE_DEFAULT:g}")
-    ax.set(xlim=(0.975, 5.025), ylim=(0.975, 5.025))
+            clip_on=False, label="Baseline")
+    ax.plot(COMPARISON_LH, COMPARISON_AMPLITUDE, "s", color="white", markeredgecolor="black",
+            clip_on=False, label="Comparison")
+    ax.set(xlim=(0.975, 5.025), ylim=(0.975, 5.025),
+           xlabel="Steepness (Ovarian Sensitivity to LH)",
+           ylabel="Steepness (GnRH pulse amplitude\nto KNDy neuropeptides)")
     ax.spines[["top", "right"]].set_visible(False)
-    ticks = 2.0**np.arange(-3, 4)
+    ticks = 2.0**np.arange(-2, 3)
     bar = fig.colorbar(mesh, ax=ax, extend="both", ticks=ticks)
     bar.ax.set_yticklabels([f"{tick:g}\u00d7" for tick in ticks])
     bar.minorticks_off()
     bar.set_label("Median nighttime E2 amplitude / baseline")
-    fig.supxlabel("LH desensitization steepness")
-    fig.supylabel("N\u2192GnRH pulse amplitude steepness")
-    fig.suptitle("Median Nighttime E2 Pulse Amplitude", fontweight="bold")
-    ax.legend(frameon=False, loc="upper left")
-    fig.savefig(PNG, dpi=300)
+    ax.set_title("A) Nighttime E2", loc="left", fontweight="bold")
+    ax.legend(frameon=False, loc="lower right", bbox_to_anchor=(1, 1), ncol=2,
+              borderaxespad=0, fontsize=9)
+
+    titles = (
+        "B) Baseline",
+        f"C) Menopause (ovarian sensitivity steepness = {COMPARISON_LH:g})",
+    )
+    ticks = np.arange(0, output_hours + 1, 4)
+    clock_labels = [f"{(START_CLOCK_H + hour) % 24:02d}:00" for hour in ticks]
+    sleep_start = (SLEEP_START_CLOCK_H - START_CLOCK_H) % 24
+    sleep_duration = (SLEEP_END_CLOCK_H - SLEEP_START_CLOCK_H) % 24
+    for run, title in enumerate(titles):
+        rows = panels[1, run].subgridspec(2, 1)
+        e2_ax = fig.add_subplot(rows[0])
+        r_ax = fig.add_subplot(rows[1], sharex=e2_ax)
+        e2_ax.set_title(title, loc="left", fontweight="bold")
+        e2_ax.plot(hours, estradiol[run], color="#2166a0", lw=1.2)
+        r_ax.plot(hours, sensitivity[run], color="#71468c", lw=1.2)
+        e2_ax.set(ylabel="Ovarian E2 (pg/mL)", ylim=(0, 1.05 * estradiol.max()))
+        r_ax.set(ylabel="Ovarian sensitivity (R)", ylim=(0, 1.05), xlabel="Clock time")
+        r_ax.set_yticks([0, 0.5, 1])
+        e2_ax.tick_params(labelbottom=False)
+        r_ax.set_xticks(ticks, clock_labels)
+        for trace_ax in (e2_ax, r_ax):
+            for day in range(days):
+                start_of_sleep = day * 24 + sleep_start
+                trace_ax.axvspan(start_of_sleep, start_of_sleep + sleep_duration, color="0.92", zorder=0)
+            trace_ax.set_xlim(0, output_hours)
+            trace_ax.spines[["top", "right"]].set_visible(False)
+
+    fig.savefig(PDF, dpi=300)
+    fig.savefig(FIGURES / "figure4.png", dpi=300)
     plt.close(fig)
 
 
 def main():
-    lh, amplitude = np.meshgrid(LH_STEEPNESS, AMPLITUDE)
+    lh, amplitude = np.meshgrid(STEEPNESS, STEEPNESS)
     pairs = np.column_stack((lh.ravel(), amplitude.ravel()))
     medians = simulate_grid(pairs)
     fold, baseline = fold_change(pairs, medians)
