@@ -13,11 +13,10 @@ luteinizing hormone (LH) traces and their comparison with digitized observations
 ## Reproduce a figure
 
 Run these commands from the repository root in a Python 3.12 environment.
-The requirements file lists the NumPy and Matplotlib versions used for testing.
+The requirements file specifies the NumPy and Matplotlib versions.
 
 ```sh
 python -m pip install -r requirements.txt
-python -m unittest discover -s tests -v
 python figure1.py
 ```
 
