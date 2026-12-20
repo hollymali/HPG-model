@@ -33,6 +33,11 @@ REFERENCE = {
     "e2_decay": 1.91,  # Hourly decay rate
 }
 KEYS = tuple(REFERENCE)
+
+# Figure 3 adds fixed E2 doses. Figure 4 changes only ovarian sensitivity to LH.
+ADDED_E2_DOSES = (30, 100)  # pg/mL
+MENOPAUSE_LH_EXPONENT = 2.0
+
 START_CLOCK_H = 8
 SLEEP_START_CLOCK_H = 23
 SLEEP_END_CLOCK_H = 7

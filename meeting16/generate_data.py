@@ -1,15 +1,17 @@
-"""Simulate Meeting 16 once and write the CSVs used by Figures 1–4."""
+"""Generate all eight Meeting 16 CSVs from the two Licinio images and the HPG model."""
 
+import argparse
 import csv
-import json
 from concurrent.futures import ProcessPoolExecutor
 from itertools import repeat
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
 
 from MODEL import (
-    REFERENCE,
+    ADDED_E2_DOSES,
+    MENOPAUSE_LH_EXPONENT,
     SLEEP_END_CLOCK_H,
     SLEEP_START_CLOCK_H,
     START_CLOCK_H,
@@ -20,8 +22,7 @@ from MODEL import (
 from rhythm_fft import PERIODS, SAMPLE_MINUTES, band_power, fft_power
 
 DATA = Path(__file__).resolve().parent / "data"
-DOSES = (30, 100)
-COMPARISON = {"inhibition_exponent": 2.0, "n_amplitude_exponent": 4.5}
+MINUTES = np.arange(0, 24 * 60, 7)  # Licinio sampling times from 08:00.
 STEEPNESS = np.linspace(1, 5, 81).round(2)
 MINIMA = np.linspace(0, 50, 501)
 MULTIPLIERS = np.linspace(1, 2, 101)
@@ -39,11 +40,68 @@ def save(name, header, rows):
         writer.writerows(rows)
 
 
-def generate_traces():
+def sample_trace(mask, left, top, x_start, x_end):
+    """Find the center of the plotted line in each column and sample it every 7 min."""
+    if not mask.any(axis=0).all():
+        raise ValueError("Missing trace pixels. Check the source image and crop.")
+    rows = [top + np.median(np.flatnonzero(column)) for column in mask.T]
+    columns = left + np.arange(mask.shape[1])
+    sample_x = x_start + (x_end - x_start) * MINUTES / 1440
+    # At 08:00 the vertical axis obscures the line. Use the first clear column.
+    return np.interp(sample_x, columns, rows)
+
+
+def digitize_lh():
+    """Read the first day of the gray Licinio curve in Meeting 15 Figure 1B."""
+    with Image.open(DATA / "meeting15_figure1.png") as image:
+        if image.size != (3240, 2400):
+            raise ValueError("LH calibration requires the original 3240 × 2400 figure")
+        panel = np.asarray(image.crop((184, 890, 1176, 1410)).convert("RGB"))
+    # Exact gray excludes the red model, the sleep shading and antialiased edges.
+    gray = np.all(panel == (96, 96, 96), axis=2)
+    rows = sample_trace(gray, left=184, top=890, x_start=181, x_end=1176)
+    # Row 1423 is zero. Each IU/L spans 84.16 pixels upward.
+    return (1423 - rows) / 84.16
+
+
+def digitize_e2():
+    """Read the black estradiol curve from the Meeting 12 source image."""
+    with Image.open(DATA / "licinio_e2_source.png") as image:
+        if image.size != (1226, 1024):
+            raise ValueError("E2 calibration requires the original 1226 × 1024 image")
+        panel = np.asarray(image.crop((291, 270, 1146, 800)).convert("L"))
+    rows = sample_trace(panel < 128, left=291, top=270, x_start=287, x_end=1145)
+    # The zero and 60 pg/mL ticks are at rows 826 and 220.
+    return (826 - rows) * 60 / (826 - 220)
+
+
+def digitize_licinio():
+    """Use the same eight-decimal precision for the CSV and Figure 1."""
+    hours = MINUTES / 60
+    return hours.round(8), digitize_e2().round(8), digitize_lh().round(8)
+
+
+def preview_licinio(hours, e2, lh):
+    import matplotlib.pyplot as plt
+
+    fig, axes = plt.subplots(2, 1, sharex=True, figsize=(10, 5), layout="constrained")
+    fig.suptitle("Licinio et al. (1998), Subject 2")
+    for ax, values, label in zip(axes, (e2, lh), ("E2 (pg/mL)", "LH (IU/L)")):
+        ax.plot(hours, values, ".-", color="#606060", markersize=3, linewidth=1)
+        ax.set_ylabel(label)
+        ax.set_ylim(bottom=0)
+    ticks = np.arange(0, 25, 4)
+    axes[1].set_xticks(ticks, [f"{(8 + h) % 24:02d}:00" for h in ticks])
+    axes[1].set(xlim=(0, 24), xlabel="Clock time")
+    plt.show()
+
+
+def generate_traces(t, e2, lh):
     """Save day 1 at solver resolution and use three days for the E2 spectra."""
+    save("licinio_7min.csv", ["time_h_from_0800", "estradiol_pg_mL", "lh_IU_L"], zip(t, e2, lh))
     baseline = simulate_endocrine(output_h=24 * TRACE_DAYS)
-    added = [simulate_endocrine(output_h=24 * TRACE_DAYS, added_e2=dose) for dose in DOSES]
-    comparison = simulate_endocrine(output_h=24, **COMPARISON)
+    added = [simulate_endocrine(output_h=24 * TRACE_DAYS, added_e2=dose) for dose in ADDED_E2_DOSES]
+    comparison = simulate_endocrine(output_h=24, inhibition_exponent=MENOPAUSE_LH_EXPONENT)
     start = round(WARMUP_H / STEP_H)
     day = slice(start, start + round(24 / STEP_H) + 1)
     hours = baseline["time_h"][day] - WARMUP_H
@@ -60,19 +118,18 @@ def generate_traces():
     )
     save(
         "added_e2.csv",
-        [time, *(f"total_e2_plus_{dose}_pg_mL" for dose in DOSES)],
-        zip(hours, *(model["E2"][day] + dose for model, dose in zip(added, DOSES))),
+        [time, *(f"total_e2_plus_{dose}_pg_mL" for dose in ADDED_E2_DOSES)],
+        zip(hours, *(model["E2"][day] + dose for model, dose in zip(added, ADDED_E2_DOSES))),
     )
 
     # The FFT uses ovarian E2 only. Repeat the observed day at exact 24 h boundaries.
     samples = [model["E2"][start:-1:STRIDE] for model in [baseline, *added]]
-    t, e2, _ = np.loadtxt(DATA / "licinio_7min.csv", delimiter=",", skiprows=1, unpack=True)
     sample_hours = np.arange(len(samples[0])) * SAMPLE_MINUTES / 60
     observed = np.interp(sample_hours % 24, np.append(t, 24), np.append(e2, e2[0]))
     power = band_power(*fft_power([*samples, observed]))
     save(
         "fft_power.csv",
-        ["period_h", "baseline", *(f"added_{d}" for d in DOSES), "licinio_repeated"],
+        ["period_h", "baseline", *(f"added_{d}" for d in ADDED_E2_DOSES), "licinio_repeated"],
         zip(PERIODS, *power),
     )
 
@@ -150,27 +207,27 @@ def save_sweeps(scn, sleep, rows):
     )
 
 
-def save_parameters():
-    settings = {
-        "baseline": REFERENCE,
-        "menopause": COMPARISON,
-        "added_e2_pg_mL": DOSES,
-        "start_clock_h": START_CLOCK_H,
-        "sleep_start_h": SLEEP_START_CLOCK_H,
-        "sleep_end_h": SLEEP_END_CLOCK_H,
-        "warmup_h": WARMUP_H,
-        "step_h": STEP_H,
-        "sample_minutes": SAMPLE_MINUTES,
-        "trace_fft_days": TRACE_DAYS,
-        "sweep_days": FFT_DAYS,
-        "periods_h": PERIODS.tolist(),
-    }
-    (DATA / "parameters.json").write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--preview-licinio",
+        action="store_true",
+        help="Show the two digitized traces without running simulations or writing files.",
+    )
+    args = parser.parse_args()
+
+    # Check both source images before starting the long sweeps.
+    licinio = digitize_licinio()
+    if args.preview_licinio:
+        preview_licinio(*licinio)
+        return
+
+    print("Running SCN, sleep and steepness sweeps...", flush=True)
+    results = generate_sweeps()
+    generate_traces(*licinio)
+    save_sweeps(*results)
+    print(f"Saved eight CSVs in {DATA}")
 
 
 if __name__ == "__main__":
-    # Finish the slow sweeps before replacing any of the published CSVs.
-    results = generate_sweeps()
-    generate_traces()
-    save_sweeps(*results)
-    save_parameters()
+    main()

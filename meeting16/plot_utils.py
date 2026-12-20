@@ -1,20 +1,15 @@
 """Read saved figure data and share plot styling across Figures 1–4."""
 
-import json
 from pathlib import Path
 
 import numpy as np
 
+from MODEL import REFERENCE, SLEEP_END_CLOCK_H, SLEEP_START_CLOCK_H, START_CLOCK_H
+
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "data"
-SETTINGS = json.loads((DATA / "parameters.json").read_text(encoding="utf-8"))
-REFERENCE = SETTINGS["baseline"]
 LH_DEFAULT = REFERENCE["inhibition_exponent"]
 AMPLITUDE_DEFAULT = REFERENCE["n_amplitude_exponent"]
-PERIODS = np.array(SETTINGS["periods_h"])
-START_CLOCK_H = SETTINGS["start_clock_h"]
-SLEEP_START_CLOCK_H = SETTINGS["sleep_start_h"]
-SLEEP_END_CLOCK_H = SETTINGS["sleep_end_h"]
 E2_COLOR = "#2166a0"
 COLOR_TICKS = (0.25, 0.5, 1, 2, 4)
 

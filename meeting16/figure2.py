@@ -8,16 +8,16 @@ from matplotlib.colors import LogNorm
 from matplotlib.patheffects import withStroke
 from pypdf import PdfReader, PdfWriter, Transformation
 
+from MODEL import REFERENCE
 from plot_utils import (
     AMPLITUDE_DEFAULT,
     HERE,
     LH_DEFAULT,
-    PERIODS,
-    REFERENCE,
     add_colorbar,
     read_csv,
     steepness_grid,
 )
+from rhythm_fft import PERIODS
 
 SCN_DEFAULT = REFERENCE["scn_min"]
 SCN_MAX = REFERENCE["scn_max"]

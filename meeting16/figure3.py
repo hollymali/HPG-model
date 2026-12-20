@@ -3,7 +3,8 @@
 import matplotlib.pyplot as plt
 import numpy as np
 
-from plot_utils import E2_COLOR, HERE, SETTINGS, clock_axis, power_bars, read_csv
+from MODEL import ADDED_E2_DOSES
+from plot_utils import E2_COLOR, HERE, clock_axis, power_bars, read_csv
 
 ADDED_COLOR = "#d88732"
 
@@ -21,7 +22,7 @@ def main():
 
     # Each row compares a single dose with the same baseline.
     for i, (trace_ax, power_ax) in enumerate(axes, start=1):
-        dose = SETTINGS["added_e2_pg_mL"][i - 1]
+        dose = ADDED_E2_DOSES[i - 1]
         trace_ax.plot(hours, total[0], color=E2_COLOR, label="Baseline model", lw=1.5)
         trace_ax.plot(hours, total[i], color=ADDED_COLOR, label="added E2 + ovarian E2", lw=1.3)
         clock_axis(trace_ax)

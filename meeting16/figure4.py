@@ -4,19 +4,16 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.colors import LogNorm
 
+from MODEL import MENOPAUSE_LH_EXPONENT
 from plot_utils import (
     AMPLITUDE_DEFAULT,
     HERE,
     LH_DEFAULT,
-    SETTINGS,
     add_colorbar,
     clock_axis,
     read_csv,
     steepness_grid,
 )
-
-COMPARISON_LH = SETTINGS["menopause"]["inhibition_exponent"]
-COMPARISON_AMPLITUDE = SETTINGS["menopause"]["n_amplitude_exponent"]
 
 
 def main():
@@ -52,8 +49,8 @@ def main():
         label="Baseline",
     )
     ax.plot(
-        COMPARISON_LH,
-        COMPARISON_AMPLITUDE,
+        MENOPAUSE_LH_EXPONENT,
+        AMPLITUDE_DEFAULT,
         "s",
         color="white",
         markeredgecolor="black",
@@ -75,7 +72,7 @@ def main():
 
     titles = (
         "B) Baseline",
-        f"C) Menopause (ovarian sensitivity steepness = {COMPARISON_LH:g})",
+        f"C) Menopause (ovarian sensitivity steepness = {MENOPAUSE_LH_EXPONENT:g})",
     )
     # Keep the scales identical so differences in E2 and R are directly comparable.
     for run, title in enumerate(titles):
