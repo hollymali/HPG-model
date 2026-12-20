@@ -6,9 +6,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.colors import LogNorm
 
-from heatmaps import add_colorbar
+from figure2 import AMPLITUDE_DEFAULT, LH_DEFAULT, STEEPNESS, add_colorbar, steepness_grid
 from MODEL import STEP_H, WARMUP_H, simulate_endocrine
-from steepness_grid import AMPLITUDE_DEFAULT, LH_DEFAULT, STEEPNESS, steepness_grid
 from trace_plots import clock_axis
 
 HERE = Path(__file__).resolve().parent

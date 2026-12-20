@@ -5,11 +5,7 @@ import figure1
 import figure2
 import figure3
 import figure4
-import scn_minimum_rhythm_heatmap
-import sleep_multiplier_rhythm_heatmap
-import steepness_2d_heatmaps
 import visualize_rhythm_mechanisms
-from steepness_grid import steepness_grid
 
 
 def main():
@@ -19,17 +15,9 @@ def main():
     figure3.main()
     visualize_rhythm_mechanisms.save_figure()
 
-    # The SCN and sleep sweeps each produce one panel for Figure 2.
-    scn_minimum_rhythm_heatmap.main()
-    sleep_multiplier_rhythm_heatmap.main()
-
-    # Figures 2A and 4 use the same 6,561 model runs. Share only the summaries in memory.
-    power, amplitudes = steepness_grid()
-    steepness_2d_heatmaps.save_figure(power)
+    # Use the same 6,561 model runs for Figures 2A and 4.
+    amplitudes = figure2.main()
     figure4.save_figure(amplitudes)
-
-    # Assemble the final page from the three newly written panel PDFs.
-    figure2.main()
 
 
 if __name__ == "__main__":

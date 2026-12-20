@@ -5,6 +5,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
+from digitize_licinio import load_licinio
 from rhythm_fft import PERIODS, SAMPLE_MINUTES, band_power, fft_power
 from trace_plots import E2_COLOR, FFT_DAYS, clock_axis, day_and_samples, power_bars
 
@@ -14,11 +15,8 @@ LH_COLOR = "#b62932"
 
 
 def licinio_traces():
-    """Repeat the archived 24 h observation at exact day boundaries."""
-    # Only measured data come from the input file. MODEL computes both simulated curves.
-    hours, e2, lh = np.loadtxt(
-        HERE / "data" / "licinio_7min.csv", delimiter=",", skiprows=1, unpack=True
-    )
+    """Repeat the digitized day at exact 24 h boundaries."""
+    hours, e2, lh = load_licinio()
 
     # Seven minutes does not divide a day evenly. Start each repeat at 08:00
     # and add one final point so interpolation covers the last interval.
