@@ -29,7 +29,7 @@ For each group we chose the complete 24-hour window with the lowest RMSE against
 From the repository root, run the following commands. The [Meeting 16 instructions](../meeting16/README.md) include the dependencies for both meetings.
 
 ```sh
-python -m pip install numpy matplotlib numba
+python -m pip install numpy matplotlib
 python -B meeting17/temperature_comparison_panels.py
 ```
 

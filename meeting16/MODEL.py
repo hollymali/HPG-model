@@ -6,10 +6,7 @@ The sleep multiplier still applies separately from 23:00 to 07:00.
 The same Euler updates serve full traces, sampled sweeps and added-E2 experiments.
 """
 
-from functools import lru_cache
-
 import numpy as np
-from numba import njit
 
 # Default values for a single baseline run. Sweeps override only the parameters they vary.
 REFERENCE = {
@@ -45,39 +42,16 @@ OUTPUT_H = 72.0  # Default analysis window after warmup
 FFT_SAMPLE_MINUTES = 7  # Meeting 16 sampling interval for power spectra.
 
 
-@lru_cache(maxsize=2)
-def daily_inputs(output_h, warmup_h, step_h, scn_phase):
-    """Compute the common time grid, sleep mask and normalized SCN wave once per run length."""
-    end = round((warmup_h + output_h) / step_h)
-    time_h = np.arange(end + 1) * step_h
-    clock_h = (time_h + START_CLOCK_H) % 24
-    sleep = (clock_h >= SLEEP_START_CLOCK_H) | (clock_h < SLEEP_END_CLOCK_H)
-    phase = 2 * np.pi / 24 * (time_h % 24 - scn_phase)
-    return time_h, sleep, (1 + np.cos(phase)) / 2
-
-
-@lru_cache(maxsize=2)
-def schedule(output_h, warmup_h, step_h, scn_min, scn_phase, constant_scn):
-    """Share the same daily drive across simulations that differ only in hormone settings."""
-    time_h, sleep, wave = daily_inputs(output_h, warmup_h, step_h, scn_phase)
-    # A constant drive holds the daily mean. Neither condition changes sleep timing.
-    peak = REFERENCE["scn_max"]
-    if constant_scn:
-        scn = np.full_like(time_h, (peak + scn_min) / 2)
-    else:
-        scn = scn_min + (peak - scn_min) * wave
-    return time_h, sleep, scn
-
-
-# Compile just the numerical loop. All plots and sweeps use these same equations.
-@njit(nogil=True)
-def integrate(
-    scn,
-    sleep,
-    step_h,
-    added_e2,
-    fixed_r,
-    e2_only,
+def simulate_endocrine(
+    output_h=OUTPUT_H,
+    warmup_h=WARMUP_H,
+    step_h=STEP_H,
+    added_e2=0.0,
+    for_fft=False,
+    *,
+    fixed_r=None,
+    constant_scn=False,
+    e2_only=False,
     production_scale=REFERENCE["production_scale"],
     activation_midpoint=REFERENCE["activation_midpoint"],
     activation_exponent=REFERENCE["activation_exponent"],
@@ -92,12 +66,32 @@ def integrate(
     lh_gnrh_gain=REFERENCE["lh_gnrh_gain"],
     period_min=REFERENCE["period_min"],
     period_range=REFERENCE["period_range"],
+    scn_min=REFERENCE["scn_min"],
     sleep_multiplier=REFERENCE["sleep_multiplier"],
+    scn_phase=REFERENCE["scn_phase"],
     gnrh_decay=REFERENCE["gnrh_decay"],
     lh_decay=REFERENCE["lh_decay"],
     e2_decay=REFERENCE["e2_decay"],
 ):
-    """Advance one parameter setting on the full 1.5-second grid."""
+    """Simulate one parameter setting with Euler's method.
+
+    Full traces include warmup and the closing point. e2_only returns just
+    ovarian E2. for_fft samples ovarian E2 every seven minutes after warmup.
+    """
+    end = round((warmup_h + output_h) / step_h)
+    time_h = np.arange(end + 1) * step_h
+    clock_h = (time_h + START_CLOCK_H) % 24
+    sleep = (clock_h >= SLEEP_START_CLOCK_H) | (clock_h < SLEEP_END_CLOCK_H)
+
+    # The constant SCN condition holds the daily mean and keeps sleep timing unchanged.
+    peak = REFERENCE["scn_max"]
+    if constant_scn:
+        scn = np.full_like(time_h, (peak + scn_min) / 2)
+    else:
+        phase = 2 * np.pi / 24 * (time_h % 24 - scn_phase)
+        wave = (1 + np.cos(phase)) / 2
+        scn = scn_min + (peak - scn_min) * wave
+
     # Initial hormone concentrations and the starting GnRH pulse phase.
     gnrh, lh, e2, phi = 0.0, 3.0, 15.0, 0.0
     n_state = (
@@ -109,19 +103,21 @@ def integrate(
         inhibition_midpoint**inhibition_exponent + lh**inhibition_exponent
     )
 
-    # Sweeps only need E2. Release each trace after its statistics are calculated.
-    traces = np.empty((1 if e2_only else 6, len(scn)))
-    for i in range(len(scn)):
-        traces[0, i] = e2
-        if not e2_only:
-            traces[1, i] = n_state
-            traces[2, i] = gnrh
-            traces[3, i] = lh
-            traces[4, i] = phi
-            traces[5, i] = responsiveness
-        if i == len(scn) - 1:
-            break
+    # Store the initial state. The parameter sweeps only need the E2 trace.
+    full_output = not (e2_only or for_fft)
+    e2_trace = np.empty(len(time_h))
+    e2_trace[0] = e2
+    if full_output:
+        n_trace = np.empty(len(time_h))
+        gnrh_trace = np.empty(len(time_h))
+        lh_trace = np.empty(len(time_h))
+        phi_trace = np.empty(len(time_h))
+        r_trace = np.empty(len(time_h))
+        n_trace[0], gnrh_trace[0], lh_trace[0] = n_state, gnrh, lh
+        phi_trace[0], r_trace[0] = phi, responsiveness
 
+    # Every Euler update uses the state at the start of the step.
+    for i in range(end):
         m_sleep = sleep_multiplier if sleep[i] else 1.0
         # Total E2 (ovarian plus any fixed dose) suppresses production of N.
         n_rate = (
@@ -173,44 +169,28 @@ def integrate(
         next_e2 = e2 + step_h * e2_rate
         phi, n_state, gnrh, lh = next_phi, next_n, next_gnrh, next_lh
         responsiveness, e2 = next_r, next_e2
-    return traces
 
-
-def simulate_endocrine(
-    output_h=OUTPUT_H,
-    warmup_h=WARMUP_H,
-    step_h=STEP_H,
-    added_e2=0.0,
-    for_fft=False,
-    *,
-    fixed_r=None,
-    constant_scn=False,
-    scn_min=REFERENCE["scn_min"],
-    scn_phase=REFERENCE["scn_phase"],
-    e2_only=False,
-    **settings,
-):
-    """Run one simulation. The ordinary result includes warmup and the closing point."""
-    time_h, sleep, scn = schedule(output_h, warmup_h, step_h, scn_min, scn_phase, constant_scn)
-    traces = integrate(scn, sleep, step_h, added_e2, fixed_r, e2_only or for_fft, **settings)
+        e2_trace[i + 1] = e2
+        if full_output:
+            n_trace[i + 1], gnrh_trace[i + 1], lh_trace[i + 1] = n_state, gnrh, lh
+            phi_trace[i + 1], r_trace[i + 1] = phi, responsiveness
 
     # Seven-minute samples omit both warmup and the closing endpoint.
     if for_fft:
         start = round(warmup_h / step_h)
         stride = round(FFT_SAMPLE_MINUTES / 60 / step_h)
-        return traces[0, start:-1:stride].copy()
+        return e2_trace[start:-1:stride].copy()
     if e2_only:
-        return traces[0]
+        return e2_trace
 
-    e2, n, gnrh, lh, phi, r = traces
     return {
         "time_h": time_h,
-        "N": n,
-        "GnRH": gnrh,
-        "LH": lh,
-        "E2": e2,
-        "phi": phi,
-        "R": r,
+        "N": n_trace,
+        "GnRH": gnrh_trace,
+        "LH": lh_trace,
+        "E2": e2_trace,
+        "phi": phi_trace,
+        "R": r_trace,
         "SCN": scn,
         "sleep_indicator": sleep.astype(float),
     }
