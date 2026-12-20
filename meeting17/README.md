@@ -26,4 +26,15 @@ For each group we chose the complete 24-hour window with the lowest RMSE against
 
 ## Reproduce the figures
 
-Run `python temperature_comparison_panels.py` with NumPy and Matplotlib installed. The script reads the mouse powers and selected samples from the [archived inputs](https://github.com/hollymali/HPG-model/tree/ac3bab41e0e4f34fef61eb3d3a6b9c5076e39a85/meeting17) in a full Git clone. For a downloaded copy, place `ivy_temperature_power.csv` and `temperature_trace_samples.csv` from that snapshot beside the script. Use `--mouse-zip path/to/archive.zip` to repeat selection with the original recordings.
+From the repository root, run the following commands. The [Meeting 16 instructions](../meeting16/README.md) include the dependencies for both meetings.
+
+```sh
+python -m pip install numpy matplotlib numba
+python -B meeting17/temperature_comparison_panels.py
+```
+
+This rebuilds both PDFs from the model and [ivy.json](ivy.json), with no saved model output, Git history or CSV files required. Use `--trace-only` for just the 24-hour comparison.
+
+- [ivy.json](ivy.json) contains the five plotted powers for each of 14 mice and 288 observed temperatures for each of the two selected windows. The measurements match the [published inputs](https://github.com/hollymali/HPG-model/tree/ac3bab41e0e4f34fef61eb3d3a6b9c5076e39a85/meeting17). The two example windows stay fixed during a standard build.
+- To repeat the search across mice, add `--mouse-zip path/to/archive.zip`. The script reads Ivy’s original recordings directly from the ZIP and writes only PDFs. The group bars always use all 14 mice. If you change the model or clock alignment, repeat the search before claiming a new best fit.
+- [TEMPERATURE_MODEL.py](TEMPERATURE_MODEL.py) sets heat inputs and integrates temperature. [mouse_traces.py](mouse_traces.py) selects and checks individual windows. [temperature_comparison_panels.py](temperature_comparison_panels.py) computes the two power ratios and draws both figures.

@@ -1,0 +1,7 @@
+# Tested together with Python 3.12 for Meetings 16 and 17.
+numpy==2.5.4
+matplotlib==3.11.2
+numba==0.68.1
+scipy==1.18.1
+pypdf==7.4.2
+reportlab==4.4.9

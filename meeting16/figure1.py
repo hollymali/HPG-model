@@ -1,107 +1,86 @@
-"""Plot first-day E2 and LH traces and E2 FFT power for Meeting 16 and Licinio.
+"""Figure 1. Compare modeled E2 and LH with Licinio Subject 2 and compare E2 rhythms."""
 
-Run from the project folder: python meeting16/figure1.py
-"""
-
+import json
 from pathlib import Path
-from io import BytesIO
-from digitize_licinio import reference_data
 
-import matplotlib
+import matplotlib.pyplot as plt
 import numpy as np
 
-from MODEL import START_CLOCK_H, STEP_H, WARMUP_H, simulate_endocrine
 from rhythm_fft import PERIODS, SAMPLE_MINUTES, band_power, fft_power
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
+from trace_plots import E2_COLOR, FFT_DAYS, clock_axis, day_and_samples, power_bars
 
 HERE = Path(__file__).resolve().parent
+LICINIO_COLOR = "#606060"
+LH_COLOR = "#b62932"
+
+
+def licinio_traces():
+    """Repeat the archived 24 h observation at exact day boundaries."""
+    # Only measured data come from the input file. MODEL computes both simulated curves.
+    data = json.loads((HERE / "licinio.json").read_text(encoding="utf-8"))
+    hours = np.array(data["time_h_from_0800"])
+    e2 = np.array(data["estradiol_pg_mL"])
+    lh = np.array(data["lh_IU_L"])
+
+    # Seven minutes does not divide a day evenly. Start each repeat at 08:00
+    # and add one final point so interpolation covers the last interval.
+    repeated = np.concatenate([hours + 24 * day for day in range(FFT_DAYS)])
+    return (
+        np.append(repeated, FFT_DAYS * 24),
+        np.append(np.tile(e2, FFT_DAYS), e2[0]),
+        np.append(np.tile(lh, FFT_DAYS), lh[0]),
+    )
 
 
 def main():
-    # 1. Read clock-relative hours and both seven-minute Licinio traces.
-    licinio_hours, licinio_e2, licinio_lh = np.loadtxt(
-        BytesIO(reference_data("licinio_7min.csv")), delimiter=",", skiprows=1, unpack=True)
+    # Use the first post-warmup day for the traces and all three days for power.
+    hours, e2, lh, samples = day_and_samples()
+    observed_hours, observed_e2, observed_lh = licinio_traces()
+    sample_hours = np.arange(len(samples)) * SAMPLE_MINUTES / 60
+    observed_samples = np.interp(sample_hours, observed_hours, observed_e2)
+    periods, power = fft_power([samples, observed_samples])
+    model_power, observed_power = band_power(periods, power)
 
-
-    # 2. Repeat the data on exact 24-hour boundaries before interpolating.
-    days = 3
-    output_hours = days * 24
-    repeated_hours = (licinio_hours + 24 * np.arange(days)[:, None]).ravel()
-    repeated_hours = np.append(repeated_hours, output_hours)
-    repeated_e2 = np.append(np.tile(licinio_e2, days), licinio_e2[0])
-    repeated_lh = np.append(np.tile(licinio_lh, days), licinio_lh[0])
-
-    # Run one day for the graph starting at 08:00 after warmup.
-    model = simulate_endocrine(output_h=24)
-    start = round(WARMUP_H / STEP_H)
-    model_e2 = model["E2"][start:]
-    model_lh = model["LH"][start:]
-    model_hours = model["time_h"][start:] - WARMUP_H
-
-    # 3. Run three days for the FFT, keeping E2 at seven-minute intervals.
-    model_samples = simulate_endocrine(for_fft=True, output_h=output_hours)
-    fft_hours = np.arange(len(model_samples)) * SAMPLE_MINUTES / 60
-    licinio_samples = np.interp(fft_hours, repeated_hours, repeated_e2)
-    # Analyze both traces together, then sum power within ±10% of each target period.
-    periods, bin_power = fft_power([model_samples, licinio_samples])
-    model_power, licinio_power = band_power(periods, bin_power)
-
-    # 4. Plot one day of E2 and LH.
-    e2_color, lh_color, licinio_color = "#2166a0", "#b62932", "#606060"
+    # Top panels share the clock but have separate hormone units and scales.
     fig = plt.figure(figsize=(12, 7), layout="constrained")
     grid = fig.add_gridspec(2, 2)
     e2_ax = fig.add_subplot(grid[0, 0])
     lh_ax = fig.add_subplot(grid[0, 1])
     power_ax = fig.add_subplot(grid[1, :])
     e2_ax.sharex(lh_ax)
-    e2_ax.plot(model_hours, model_e2, color=e2_color, label="Model", lw=1.5)
-    lh_ax.plot(model_hours, model_lh, color=lh_color, label="Model", lw=1.5)
+    for ax, model, observed, color, units, location in [
+        (e2_ax, e2, observed_e2, E2_COLOR, "E2 (pg/mL)", "upper right"),
+        (lh_ax, lh, observed_lh, LH_COLOR, "LH (IU/L)", "upper left"),
+    ]:
+        ax.plot(hours, model, color=color, label="Model", lw=1.5)
+        ax.plot(
+            hours,
+            np.interp(hours, observed_hours, observed),
+            color=LICINIO_COLOR,
+            label="Licinio et al.",
+            lw=1.3,
+        )
+        clock_axis(ax)
+        ax.set(xlabel="Clock time", ylabel=units, ylim=(0, 1.2 * max(model.max(), observed.max())))
+        ax.legend(frameon=False, ncol=2, loc=location)
 
-    licinio_label = "Licinio et al."
-    e2_ax.plot(model_hours, np.interp(model_hours, repeated_hours, repeated_e2),
-               color=licinio_color, label=licinio_label, lw=1.3)
-    lh_ax.plot(model_hours, np.interp(model_hours, repeated_hours, repeated_lh),
-               color=licinio_color, label=licinio_label, lw=1.3)
-    for day in range(1):
-        day_start = day * 24
-        for ax in (e2_ax, lh_ax):
-            ax.axvspan(day_start + 15, day_start + 23, color="0.92", zorder=0)  # 23:00 to 07:00.
-
-    # Leave space above each trace so its legend stays clear of the peaks.
-    e2_ax.set(ylabel="E2 (pg/mL)", ylim=(0, 1.2 * max(model_e2.max(), licinio_e2.max())))
-    e2_ax.set_xlabel("Clock time")
-    e2_ax.legend(frameon=False, ncol=2, loc="upper right")
-
-    lh_ax.set(xlim=(0, 24), xlabel="Clock time", ylabel="LH (IU/L)",
-              ylim=(0, 1.2 * max(model_lh.max(), licinio_lh.max())))
-    lh_ax.legend(frameon=False, ncol=2, loc="upper left")
-    ticks = np.arange(0, 25, 4)
-    lh_ax.set_xticks(ticks, [f"{(START_CLOCK_H + hour) % 24:02d}:00" for hour in ticks])
-
-    # 5. Plot the six E2 rhythm-power bands side by side on a logarithmic axis.
-    positions = np.arange(len(PERIODS))
-    width = 0.36
-    offset = 0.22
-    model_bars = power_ax.bar(positions - offset, model_power, width, color=e2_color, label="Model")
-    licinio_bars = power_ax.bar(positions + offset, licinio_power, width, color=licinio_color,
-                               label="Licinio et al. (one day repeated)")
-    power_ax.set_xticks(positions, PERIODS)
-    power_ax.set(xlabel="Target period (h) with ±10% bands",
-                 ylabel="Power", yscale="log")
+    # The repeated observation supplies the same duration as the model FFT.
+    power_bars(
+        power_ax,
+        PERIODS,
+        model_power,
+        observed_power,
+        "Model",
+        "Licinio et al. (one day repeated)",
+        LICINIO_COLOR,
+    )
+    power_ax.set_xlabel("Target period (h) with ±10% bands")
     power_ax.margins(y=0.15)
-    for bars in (model_bars, licinio_bars):
-        labels = [rf"$10^{{{np.log10(power):.2f}}}$" for power in bars.datavalues]
-        power_ax.bar_label(bars, labels=labels, padding=3, fontsize=8)
-    power_ax.legend(frameon=False, loc="upper left", ncol=2)
-
-    for ax, title in zip((e2_ax, lh_ax, power_ax),
-                         ("A. Estradiol", "B. Luteinizing Hormone", "C. Estradiol Rhythm Power (3-Day FFT)")):
+    titles = ("A. Estradiol", "B. Luteinizing Hormone", "C. Estradiol Rhythm Power (3-Day FFT)")
+    for ax, title in zip((e2_ax, lh_ax, power_ax), titles):
         ax.set_title(title, loc="left", fontweight="bold")
         ax.spines[["top", "right"]].set_visible(False)
 
-    # 6. Save beside this script, regardless of the working directory.
     fig.savefig(HERE / "figure1.pdf", dpi=300)
     plt.close(fig)
 

@@ -2,8 +2,8 @@
 
 import numpy as np
 
+from MODEL import FFT_SAMPLE_MINUTES as SAMPLE_MINUTES
 
-SAMPLE_MINUTES = 7
 PERIODS = np.array([1, 2, 4, 8, 12, 24])
 
 
@@ -16,6 +16,7 @@ def fft_power(samples, sample_minutes=SAMPLE_MINUTES):
     samples = np.asarray(samples)
     count = samples.shape[-1]
     frequencies = np.fft.rfftfreq(count, d=sample_minutes / 60)
+    # Skip the mean (zero frequency) before converting cycles/hour to hours/cycle.
     periods = 1 / frequencies[1:]
     coefficients = np.fft.rfft(samples, axis=-1)
     power = np.abs(coefficients[..., 1:]) ** 2
@@ -24,6 +25,7 @@ def fft_power(samples, sample_minutes=SAMPLE_MINUTES):
 
 def band_power(periods, power, target_periods=PERIODS):
     """Sum power within ±10% of each target period, one sum per trace and target."""
+    # Apply the tolerance in hours of period, so these bounds are asymmetric in frequency.
     bands = []
     for target in target_periods:
         in_band = (0.90 * target <= periods) & (periods <= 1.10 * target)
