@@ -1,6 +1,5 @@
 """Figure 1. Compare modeled E2 and LH with Licinio Subject 2 and compare E2 rhythms."""
 
-import json
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -17,10 +16,9 @@ LH_COLOR = "#b62932"
 def licinio_traces():
     """Repeat the archived 24 h observation at exact day boundaries."""
     # Only measured data come from the input file. MODEL computes both simulated curves.
-    data = json.loads((HERE / "licinio.json").read_text(encoding="utf-8"))
-    hours = np.array(data["time_h_from_0800"])
-    e2 = np.array(data["estradiol_pg_mL"])
-    lh = np.array(data["lh_IU_L"])
+    hours, e2, lh = np.loadtxt(
+        HERE / "data" / "licinio_7min.csv", delimiter=",", skiprows=1, unpack=True
+    )
 
     # Seven minutes does not divide a day evenly. Start each repeat at 08:00
     # and add one final point so interpolation covers the last interval.
