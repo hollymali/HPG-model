@@ -5,7 +5,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
-from digitize_licinio import load_licinio
+from digitize_licinio import digitize_licinio
 from rhythm_fft import PERIODS, SAMPLE_MINUTES, band_power, fft_power
 from trace_plots import E2_COLOR, FFT_DAYS, clock_axis, day_and_samples, power_bars
 
@@ -16,7 +16,7 @@ LH_COLOR = "#b62932"
 
 def licinio_traces():
     """Repeat the digitized day at exact 24 h boundaries."""
-    hours, e2, lh = load_licinio()
+    hours, e2, lh = digitize_licinio()
 
     # Seven minutes does not divide a day evenly. Start each repeat at 08:00
     # and add one final point so interpolation covers the last interval.

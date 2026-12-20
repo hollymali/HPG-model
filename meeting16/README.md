@@ -8,13 +8,20 @@ python -B meeting16/regenerate.py
 python -B meeting17/temperature_comparison_panels.py
 ```
 
-The scripts write only PDFs beside the plotting code. The `-B` option also suppresses Python bytecode files. Both builds work from a downloaded ZIP or from a clean clone without Git history. Meeting 16 reads the [Figure 1 CSV](data/licinio_7min.csv) and Meeting 17 reads [ivy.json](../meeting17/ivy.json). Model predictions and grid summaries are calculated in memory.
+The builds write only PDFs beside the plotting code. The `-B` option also suppresses Python bytecode files. Both builds work from a downloaded ZIP or from a clean clone without Git history. Figure 1 digitizes the two images below. Meeting 17 reads [ivy.json](../meeting17/ivy.json). Model predictions and grid summaries are calculated in memory.
 
-## Plot the Licinio data
+## Reproduce the Licinio traces
 
 The [Figure 1 CSV](data/licinio_7min.csv) contains 206 paired E2 and LH samples for Subject 2 from Licinio et al. (1998), taken seven minutes apart starting at 08:00. It matches the [original Figure 1 input](https://github.com/hollymali/HPG-model/blob/ac3bab41e0e4f34fef61eb3d3a6b9c5076e39a85/meeting16/licinio_7min.csv) exactly.
 
-Run `python meeting16/digitize_licinio.py` to preview the archived measurements. The script reads and checks the CSV. Figure 1 uses the same reader, interpolates the paired values onto the model clock for panels A and B, and repeats one day of E2 for the three-day spectrum in panel C. A separate extraction from the smaller image in the repository history produced different estimates for both hormones.
+Run `python meeting16/digitize_licinio.py` to rebuild the CSV from pixels and preview both traces. Figure 1 calls the same functions directly and runs without the CSV. Keep both source images at their original resolution.
+
+- **LH** comes from the gray Licinio line on the first day of [Meeting 15 Figure 1B](data/meeting15_figure1.png). This is a second digitization of a plotted reference curve. The script selects pixels with RGB (96, 96, 96), excluding the red model. One day spans columns 181–1176. Row 1423 marks zero and the scale is 84.16 pixels per IU/L.
+- **E2** comes from the black curve in the [Meeting 12 estradiol image](data/licinio_e2_source.png). The script selects grayscale values below 128. One day spans columns 287–1145, and rows 826 and 220 mark 0 and 60 pg/mL.
+
+For each column the script takes the median row of the selected pixels. It linearly interpolates those row positions every seven minutes. At 08:00 the axis obscures the line, so the first visible column supplies the starting value. The reconstructed method reproduces the original CSV exactly at eight decimal places. Figure 1 interpolates the paired values onto the model clock for panels A and B and repeats one day of E2 for the three-day spectrum in panel C.
+
+The [Meeting 15 plotting code](https://github.com/hollymali/HPG-model/blob/ac3bab41e0e4f34fef61eb3d3a6b9c5076e39a85/figure1.py) drew its gray LH line using the [earlier image digitizer](https://github.com/hollymali/HPG-model/blob/ac3bab41e0e4f34fef61eb3d3a6b9c5076e39a85/digitize_licinio.py). Sampling that rendered line again accounts for the difference between Meeting 16 LH and the first extraction directly from the paper image.
 
 In a spreadsheet, insert an XY scatter plot with lines. Use `time_h_from_0800` for the horizontal axis (hours since 08:00). Plot `estradiol_pg_mL` (E2 in pg/mL) and `lh_IU_L` (LH in IU/L) on separate charts so each hormone has its own scale.
 
