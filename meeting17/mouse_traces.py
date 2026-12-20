@@ -1,16 +1,38 @@
 """Select continuous recordings from all control days and pregnancy days 14–17."""
 
 import csv
+import subprocess
 from datetime import datetime, timedelta
-from io import TextIOWrapper
+from io import StringIO, TextIOWrapper
 from pathlib import Path
 from zipfile import ZipFile
 
 import numpy as np
 
 
-FOLDER = Path(__file__).resolve().parent
-SELECTED = FOLDER / 'temperature_trace_samples.csv'
+
+ARCHIVE = "ac3bab41e0e4f34fef61eb3d3a6b9c5076e39a85"
+
+
+def reference_data(name):
+    """Read a local input or retrieve its archived bytes from a full Git checkout."""
+    folder = Path(__file__).resolve().parent
+    if (folder / name).is_file():
+        return (folder / name).read_bytes()
+    # The standalone VS Code workspace may sit alongside the HPG checkout.
+    for repo in (folder.parent, folder.parent.parent.parent / "HPG-model"):
+        if repo.is_dir():
+            result = subprocess.run(["git", "-C", str(repo), "show", f"{ARCHIVE}:{folder.name}/{name}"],
+                                    capture_output=True)
+            if result.returncode == 0:
+                return result.stdout
+    raise FileNotFoundError(f"Restore {name} from https://github.com/hollymali/HPG-model/tree/{ARCHIVE}/{folder.name}")
+
+
+def reference_rows(name):
+    return list(csv.DictReader(StringIO(reference_data(name).decode("utf-8-sig"))))
+
+
 STEP = timedelta(minutes=5)
 DAY = 288
 FIRST, LAST = 14, 17
@@ -50,8 +72,7 @@ CLOCK_ADVANCE_H = 7
 
 def select_traces(source, models, model_start):
     """Rank complete 24 h windows at the same clock advance in both groups."""
-    with (FOLDER / 'ivy_temperature_power.csv').open(newline='') as file:
-        mice = [(r['group'], r['mouse']) for r in csv.DictReader(file)]
+    mice = [(r['group'], r['mouse']) for r in reference_rows('ivy_temperature_power.csv')]
     samples = []
     with ZipFile(source) as archive:
         for group, model in models.items():
@@ -75,16 +96,13 @@ def select_traces(source, models, model_start):
                 samples.append(dict(group=group, mouse=mouse, start_day=day, end_day=day+1,
                                     clock_advance_h=CLOCK_ADVANCE_H, elapsed_min=i*5,
                                     mouse_c=value, model_c=model[i]))
-    with SELECTED.open('w', newline='') as file:
-        writer = csv.DictWriter(file, fieldnames=samples[0])
-        writer.writeheader()
-        writer.writerows(samples)
+    return samples
 
 
-def comparison_traces(models):
-    """Read only the two selected traces, without requiring the full archive."""
-    with SELECTED.open(newline='') as file:
-        rows = list(csv.DictReader(file))
+def comparison_traces(models, rows=None):
+    """Use the two published traces unless the original recordings were supplied."""
+    if rows is None:
+        rows = reference_rows('temperature_trace_samples.csv')
     result = {}
     for group, model in models.items():
         data = [r for r in rows if r['group'] == group and int(r['clock_advance_h']) == CLOCK_ADVANCE_H]

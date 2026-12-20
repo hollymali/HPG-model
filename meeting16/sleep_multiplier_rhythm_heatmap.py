@@ -56,7 +56,6 @@ def save_figure(fold):
     bar.minorticks_off()
     bar.set_label("Band power / baseline (±10%)")
     fig.savefig(HERE / "sleep_multiplier_rhythm_heatmap.pdf", dpi=300)
-    fig.savefig(Path(__file__).with_name("sleep_multiplier_rhythm_heatmap.png"), dpi=300)
     plt.close(fig)
 
 

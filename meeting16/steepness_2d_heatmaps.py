@@ -57,7 +57,6 @@ def save_figures(fold):
     fig.suptitle("A. Steepness of Pulse Amplitude and Ovarian Sensitivity", fontweight="bold")
     axes[0, 1].legend(frameon=False, loc="lower center", bbox_to_anchor=(0.5, 1.08))
     fig.savefig(HERE / f"{NAME}_relative.pdf", dpi=300)
-    fig.savefig(Path(__file__).with_name("figure2A.png"), dpi=300)
     plt.close(fig)
 
 

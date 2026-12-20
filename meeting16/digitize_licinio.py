@@ -1,6 +1,8 @@
 """Digitize the Subject 2 E2 and LH panels from Licinio et al. (1998)."""
 
 from pathlib import Path
+from io import BytesIO
+import subprocess
 
 import numpy as np
 from PIL import Image
@@ -9,13 +11,29 @@ from rhythm_fft import SAMPLE_MINUTES
 
 
 HERE = Path(__file__).resolve().parent
-SOURCE = HERE / "Licinio_E2_LH.png"
+
+ARCHIVE = "ac3bab41e0e4f34fef61eb3d3a6b9c5076e39a85"
+
+
+def reference_data(name):
+    """Read a local input or retrieve its archived bytes from a full Git checkout."""
+    folder = Path(__file__).resolve().parent
+    if (folder / name).is_file():
+        return (folder / name).read_bytes()
+    # The standalone VS Code workspace may sit alongside the HPG checkout.
+    for repo in (folder.parent, folder.parent.parent.parent / "HPG-model"):
+        if repo.is_dir():
+            result = subprocess.run(["git", "-C", str(repo), "show", f"{ARCHIVE}:{folder.name}/{name}"],
+                                    capture_output=True)
+            if result.returncode == 0:
+                return result.stdout
+    raise FileNotFoundError(f"Restore {name} from https://github.com/hollymali/HPG-model/tree/{ARCHIVE}/{folder.name}")
 
 
 def _digitize_panel(*, x_crop, y_crop, x_axis, y_axis, axis_max):
     x_start, x_stop = x_crop
     y_start, y_stop = y_crop
-    with Image.open(SOURCE) as image:
+    with Image.open(BytesIO(reference_data("Licinio_E2_LH.png"))) as image:
         gray = np.asarray(image.crop((x_start, y_start, x_stop, y_stop)).convert("L"))
     # The median dark pixel in each column estimates the center of the line.
     dark = gray < gray.max() / 2

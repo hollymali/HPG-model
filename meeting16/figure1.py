@@ -4,6 +4,8 @@ Run from the project folder: python meeting16/figure1.py
 """
 
 from pathlib import Path
+from io import BytesIO
+from digitize_licinio import reference_data
 
 import matplotlib
 import numpy as np
@@ -20,7 +22,7 @@ HERE = Path(__file__).resolve().parent
 def main():
     # 1. Read clock-relative hours and both seven-minute Licinio traces.
     licinio_hours, licinio_e2, licinio_lh = np.loadtxt(
-        HERE / "licinio_7min.csv", delimiter=",", skiprows=1, unpack=True)
+        BytesIO(reference_data("licinio_7min.csv")), delimiter=",", skiprows=1, unpack=True)
 
 
     # 2. Repeat the data on exact 24-hour boundaries before interpolating.
@@ -101,7 +103,6 @@ def main():
 
     # 6. Save beside this script, regardless of the working directory.
     fig.savefig(HERE / "figure1.pdf", dpi=300)
-    fig.savefig(Path(__file__).with_name("figure1.png"), dpi=300)
     plt.close(fig)
 
 

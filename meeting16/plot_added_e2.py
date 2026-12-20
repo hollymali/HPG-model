@@ -90,7 +90,6 @@ def create_figure():
     # 5. Save beside this script, regardless of the working directory.
     out = HERE / "added_e2_30_100.pdf"
     fig.savefig(out, dpi=300)
-    fig.savefig(Path(__file__).with_name("figure3.png"), dpi=300)
     plt.close(fig)
     for amount, samples, power in zip(added_e2[1:], model_samples[1:], model_power[1:]):
         print(f"Added E2 {amount:3d} pg/mL; mean ovarian: {samples.mean():.2f} pg/mL; "

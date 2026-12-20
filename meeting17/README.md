@@ -26,4 +26,4 @@ For each group we chose the complete 24-hour window with the lowest RMSE against
 
 ## Reproduce the figures
 
-Run `python temperature_comparison_panels.py` with NumPy and Matplotlib installed. The script uses the published mouse powers and the two selected traces. Pass `--mouse-zip path/to/archive.zip` to repeat the selection using the original CTL and PRE recordings.
+Run `python temperature_comparison_panels.py` with NumPy and Matplotlib installed. The script reads the mouse powers and selected samples from the [archived inputs](https://github.com/hollymali/HPG-model/tree/ac3bab41e0e4f34fef61eb3d3a6b9c5076e39a85/meeting17) in a full Git clone. For a downloaded copy, place `ivy_temperature_power.csv` and `temperature_trace_samples.csv` from that snapshot beside the script. Use `--mouse-zip path/to/archive.zip` to repeat selection with the original recordings.

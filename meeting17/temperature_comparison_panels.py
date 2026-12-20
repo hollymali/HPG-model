@@ -1,13 +1,12 @@
 """Compare Ivy's temperature rhythms with the Meeting 17 model."""
 import argparse
-import csv
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
 
 import TEMPERATURE_MODEL as thermal
-from mouse_traces import CLOCK_ADVANCE_H, comparison_traces, select_traces
+from mouse_traces import CLOCK_ADVANCE_H, comparison_traces, reference_rows, select_traces
 
 FOLDER = Path(__file__).resolve().parent
 PERIODS = np.array([24, 12, 8, 6, 4])
@@ -24,8 +23,7 @@ ACTIVITY_SHADE = '#edf1f5'
 
 def ivy_powers():
     """Average the seven mice in each group from Table S1, Fig. 1F–G."""
-    with (FOLDER / 'ivy_temperature_power.csv').open(newline='') as file:
-        rows = list(csv.DictReader(file))
+    rows = reference_rows('ivy_temperature_power.csv')
     control = [[float(row[f'{p:g}h']) for p in PERIODS] for row in rows if row['group'] == 'CTL']
     pregnant = [[float(row[f'{p:g}h']) for p in PERIODS] for row in rows if row['group'] == 'PRE']
     return np.mean(control, axis=0), np.mean(pregnant, axis=0)
@@ -97,8 +95,7 @@ def plot_comparison(ivy_strength, model_strength, ivy_retained, model_retained):
     fig.text(.045, .038, f'Pregnancy adds {thermal.PREGNANT_ADDED_E2:g} pg/mL E₂ and retains '
              f'{thermal.PREGNANT_ACTIVITY_MULTIPLIER:.1%} of activity heat.  '
              'Mouse data from Cortes, Xiong et al., Table S1 (7 mice per group).', fontsize=10)
-    for ext in ('png', 'pdf'):
-        fig.savefig(FOLDER / f'fit_c_baseline_retention.{ext}', dpi=180)
+    fig.savefig(FOLDER / 'fit_c_baseline_retention.pdf', dpi=180)
     plt.close(fig)
 
 
@@ -107,9 +104,8 @@ def plot_temperature_trace(hours, nonpregnant, pregnant, mouse_zip=None):
     selected = (hours >= day_start) & (hours < day_start + 24)
     models = {'CTL': nonpregnant[selected], 'PRE': pregnant[selected]}
     clock_start = thermal.hpg_model.START_CLOCK_H
-    if mouse_zip is not None:
-        select_traces(mouse_zip, models, clock_start)
-    matches = comparison_traces(models)
+    rows = select_traces(mouse_zip, models, clock_start) if mouse_zip else None
+    matches = comparison_traces(models, rows)
     ink, muted = '#152638', '#425669'
     title = dict(loc='left', fontsize=15, weight='bold', pad=39, color=ink)
     fig, axes = plt.subplots(1, 3, sharey=True, figsize=(17, 5.4))
@@ -148,8 +144,7 @@ def plot_temperature_trace(hours, nonpregnant, pregnant, mouse_zip=None):
     fig.text(.518, .038, 'Lowest RMSE among seven mice per group, using all control days and pregnancy days 14–17.  '
              f'Both traces shifted {CLOCK_ADVANCE_H} h earlier.  Shading marks model activity from 12:00 to 17:00.',
              ha='center', fontsize=10.5, color=muted)
-    for ext in ('png', 'pdf'):
-        fig.savefig(FOLDER / f'temperature_trace.{ext}', dpi=180)
+    fig.savefig(FOLDER / 'temperature_trace.pdf', dpi=180)
     plt.close(fig)
 
 
@@ -174,11 +169,6 @@ def main():
     model_retained = 100 * model_pregnant / model_control
 
     plot_comparison(ivy_strength, model_strength, ivy_retained, model_retained)
-    columns = np.column_stack([PERIODS, ivy_strength, model_strength, ivy_retained, model_retained])
-    header = ('period_h,ivy_nonpregnant_pct_of_24h,model_nonpregnant_pct_of_24h,'
-              'ivy_retained_pct,model_retained_pct')
-    np.savetxt(FOLDER / 'fit_c_baseline_retention.csv', columns, delimiter=',',
-               fmt='%.15g', comments='', header=header)
 
 
 if __name__ == '__main__':

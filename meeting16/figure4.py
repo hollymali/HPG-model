@@ -142,7 +142,6 @@ def save_figure(fold):
             trace_ax.spines[["top", "right"]].set_visible(False)
 
     fig.savefig(PDF, dpi=300)
-    fig.savefig(Path(__file__).with_name("figure4.png"), dpi=300)
     plt.close(fig)
 
 
