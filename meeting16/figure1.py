@@ -3,7 +3,7 @@
 import matplotlib.pyplot as plt
 import numpy as np
 
-from plot_utils import E2_COLOR, HERE, clock_axis, power_bars, read_csv
+from plotting import E2_COLOR, HERE, clock_axis, power_bars, read_csv
 
 LICINIO_COLOR = "#606060"
 LH_COLOR = "#b62932"

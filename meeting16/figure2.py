@@ -9,7 +9,7 @@ from matplotlib.patheffects import withStroke
 from pypdf import PdfReader, PdfWriter, Transformation
 
 from MODEL import REFERENCE
-from plot_utils import (
+from plotting import (
     AMPLITUDE_DEFAULT,
     HERE,
     LH_DEFAULT,

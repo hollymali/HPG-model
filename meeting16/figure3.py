@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from MODEL import ADDED_E2_DOSES
-from plot_utils import E2_COLOR, HERE, clock_axis, power_bars, read_csv
+from plotting import E2_COLOR, HERE, clock_axis, power_bars, read_csv
 
 ADDED_COLOR = "#d88732"
 

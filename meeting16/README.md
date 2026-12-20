@@ -4,7 +4,7 @@
 
 From the repo root, install the dependencies once with `python -m pip install -r meeting16/requirements.txt`. Python 3.12 was used for the published figures.
 
-Run any of these commands to redraw a PDF from the saved [CSVs](data/). Each figure uses [plot_utils.py](plot_utils.py) to read the data and share plotting styles. Importing constants from [MODEL.py](MODEL.py) runs no simulations.
+Run any of these commands to redraw a PDF from the saved [CSVs](data/). Each figure uses [plotting.py](plotting.py) to read the data and share plotting styles. Importing constants from [MODEL.py](MODEL.py) runs no simulations.
 
 ```sh
 python -B meeting16/figure1.py

@@ -5,7 +5,7 @@ import numpy as np
 from matplotlib.colors import LogNorm
 
 from MODEL import MENOPAUSE_LH_EXPONENT
-from plot_utils import (
+from plotting import (
     AMPLITUDE_DEFAULT,
     HERE,
     LH_DEFAULT,
