@@ -1,24 +1,29 @@
 # Meeting 17 core temperature
 
-Run `python temperature_comparison_panels.py` with NumPy and Matplotlib installed. The script runs the model, saves the [two-panel figure](fit_c_baseline_retention.png) and [temperature trace](temperature_trace.png), and exports the [bar values](fit_c_baseline_retention.csv).
+[Panels A and B](fit_c_baseline_retention.pdf) compare rhythm power across groups. The [24-hour temperature figure](temperature_trace.pdf) compares two individual recordings with model day 6. [Model equations and parameters](MODEL.docx) describe both conditions.
 
-`MODEL.py` simulates ovarian estradiol. `TEMPERATURE_MODEL.py` adds 14 pg/mL estradiol (E₂) in pregnancy and uses the total for hypothalamic feedback and heat production. The thermal half-saturation is 14 pg/mL in both conditions. Activity runs from noon to 5 pm (ZT4–9, with ZT0 at 8 am). The square bout has a temperature-equivalent amplitude of 1.9 °C before pregnancy. Pregnancy retains 26.5% of that heat input.
+## Temperature model
 
-## Reading the comparison
+The model uses 22 °C ambient temperature, 0.31 kcal/h basal heat and a maximum estradiol (E₂) heat contribution of 14.5% of basal heat (0.04495 kcal/h). The E₂ half-saturation is 14 pg/mL and the Hill coefficient is 5. Activity runs from 12:00 to 17:00. Pregnancy adds 14 pg/mL E₂ to ovarian estradiol for both hypothalamic feedback and heat production, and lowers the activity heat input to 26.5% of its nonpregnant value.
 
-The figure uses days 4–6 after warmup, sampled every five minutes. The analysis takes the exact 24, 12, 8, 6 and 4 h Fourier bins in that 72-hour window. Each error below is a root mean square error in percentage points with equal weight per rhythm.
+## Panels A and B
 
-- Panel A compares each nonpregnant rhythm with its own group’s 24 h power. With the reference bar excluded, the error is 4.04 points.
-- Panel B compares pregnancy power with nonpregnant power at the same period. The error is 1.90 points. The pregnancy activity multiplier was constrained to 20–40%. We chose the rounded settings for lower sensitivity to small changes in added E₂.
+We sampled model days 4–6 after warmup at five-minute intervals. We computed Fourier power at 24, 12, 8, 6 and 4 h. Mouse bars use ratios of group means from all seven mice per group (Cortes, Xiong et al., Table S1, Fig. 1F–G).
 
-At 26.5% activity, varying added E₂ from 13.9 to 14.1 pg/mL in 0.001 steps gave 21.17–25.30% retention at 4 h. This result depends strongly on the analysis window. With +14 pg/mL, simulated 4 h retention was 359.40% on days 1–3, 21.79% on days 4–6 and 940.67% on days 7–9. The small nonpregnant denominator (0.037% of 24 h power on days 4–6) makes this ratio sensitive to changes in power.
+- Panel A expresses nonpregnant power relative to 24 h. The root mean square error (RMSE) is 4.03 percentage points across the four nonreference periods.
+- Panel B expresses pregnancy power relative to nonpregnant power at each period. RMSE is 1.92 percentage points. The model retains 22.64% of 4 h power in pregnancy. The small nonpregnant denominator (0.0366% of 24 h power) makes this ratio sensitive to the analysis window.
 
-## Mouse data
+## Individual traces
 
-[Ivy’s mouse powers](ivy_temperature_power.csv) are the individual values for seven nonpregnant (CTL) and seven late-pregnant (PRE) mice from Cortes, Xiong et al., Table S1, Fig. 1F–G.
+We advanced both mouse recordings by seven clock hours. Mouse 15:00 maps to model 08:00, and mouse 19:00 maps to the start of model activity at 12:00. This alignment was selected after comparing shifts.
 
-Both panels use ratios of group means for the mouse data.
+| Group | Mouse | Recording days | RMSE |
+| --- | --- | --- | --- |
+| Nonpregnant | CIR12 | 2–3 | 0.596 °C |
+| Late pregnancy | CIR15 | 14–15 | 0.439 °C |
 
-The lower two temperature panels use [individual 24 h traces](ivy_s11_p16_5.csv) digitized from the P16.5 column of Figure S11 (page 14 of the supplement). These are estimates from the plotted lines. For each mouse, the median vertical position of the colored line in each pixel column was calibrated against the axis ticks and interpolated onto a five-minute grid. At the edges, the nearest visible value was used if needed.
+For each group we chose the complete 24-hour window with the lowest RMSE against model day 6. The search covered all control days (153 windows) and pregnancy days 14–17 (21 windows). Each trace contains 288 consecutive five-minute observations without smoothing, rescaling or offsets. These examples describe the selected windows. The group comparisons use all mice independently of this selection.
 
-Both lower panels show model day 6, the final 24 hours of the top panel, at matching Zeitgeber times (ZT0 is lights on). The script uses the previously identified closest matches, CIR3 for the nonpregnant group and CIR6 for the late-pregnant group. Neither trace is shifted or rescaled.
+## Reproduce the figures
+
+Run `python temperature_comparison_panels.py` with NumPy and Matplotlib installed. The script uses the published mouse powers and the two selected traces. Pass `--mouse-zip path/to/archive.zip` to repeat the selection using the original CTL and PRE recordings.

@@ -9,7 +9,7 @@ ZT_ZERO_CLOCK_H = hpg_model.START_CLOCK_H
 
 
 # Thermal measurements and literature-informed scales.
-AMBIENT_TEMPERATURE_C = 21.25
+AMBIENT_TEMPERATURE_C = 22.0
 INITIAL_TEMPERATURE_C = 37.0
 
 # Mass taken from same study as resting heat estimate
@@ -29,8 +29,8 @@ BODY_HEAT_CAPACITY_KCAL_C = (
     / 1000.0
 )
 
-# The digitized OVX resting-heat estimate is approximately 0.32 kcal/h; from Zengin et al.
-OVX_BACKGROUND_HEAT_KCAL_H = 0.32
+# Calibrated near the digitized OVX resting heat (~0.32 kcal/h, Zengin et al., Fig. 5A).
+OVX_BACKGROUND_HEAT_KCAL_H = 0.31
 
 ABREU_VIEIRA_REFERENCE_BODY_MASS_G = 26.97
 ABREU_VIEIRA_REFERENCE_CONDUCTANCE_KCAL_H_C = 0.0255
@@ -43,8 +43,8 @@ WHOLE_BODY_CONDUCTANCE_KCAL_H_C = (
     ) ** (2.0 / 3.0)
 )
 
-# Energy expenditure increase taken from Camporez et al. (E2 v. OVX mice EE)
-E2_WHOLE_BODY_THERMOGENIC_FRACTION = 0.14
+# Model ceiling relative to basal heat, informed by the Camporez et al. group comparison.
+E2_WHOLE_BODY_THERMOGENIC_FRACTION = 0.145
 E2_HEAT_HALF_PG_ML = 14.0
 E2_HEAT_HILL_COEFFICIENT = 5.0
 
