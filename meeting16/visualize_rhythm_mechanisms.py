@@ -15,21 +15,29 @@ from scipy.signal import lfilter
 import MODEL as model
 from rhythm_fft import SAMPLE_MINUTES, band_power, fft_power
 
-# Each case changes only the listed baseline parameters.
+# Relative experiments follow the same baseline used by the rest of the HPG figures.
+SCN_MIN = model.REFERENCE["scn_min"]
+AMPLITUDE_EXPONENT = model.REFERENCE["n_amplitude_exponent"]
 CASES = {
     "Baseline": {},
-    "SCN minimum 0.5×": {"scn_min": 10.5},
-    "SCN minimum 2×": {"scn_min": 42},
+    "SCN minimum 0.5×": {"scn_min": SCN_MIN / 2},
+    "SCN minimum 2×": {"scn_min": SCN_MIN * 2},
     "Constant SCN drive": {"constant_scn": True},
-    "High GnRH steepness": {"n_amplitude_exponent": 9},
-    "Low GnRH steepness": {"n_amplitude_exponent": 2.25},
+    "High GnRH steepness": {"n_amplitude_exponent": AMPLITUDE_EXPONENT * 2},
+    "Low GnRH steepness": {"n_amplitude_exponent": AMPLITUDE_EXPONENT / 2},
+    # This experiment doubles the waking interval, independent of the baseline sleep setting.
     "Sleep 2.0×": {"sleep_multiplier": 2.0},
 }
-FIXED_R = 0.229  # Closed-loop clamp for the interactive checkbox.
+FIXED_R = 0.229  # Experimental clamp only. Baseline R evolves in MODEL.py.
 DAYS = 8
-# These windows use elapsed simulation hours, including the 96 h warmup.
-DAY_START_H, DAY_END_H = 123, 131
-NIGHT_START_H, NIGHT_END_H = 135, 144
+
+# Show 11:00–19:00 on the second retained day, then sleep through one hour after waking.
+START_CLOCK = int(model.START_CLOCK_H + model.WARMUP_H) % 24
+DAY_START_H = model.WARMUP_H + 24 + (11 - START_CLOCK) % 24
+DAY_END_H = DAY_START_H + 8
+SLEEP_DURATION = (model.SLEEP_END_CLOCK_H - model.SLEEP_START_CLOCK_H) % 24
+NIGHT_START_H = DAY_END_H + (model.SLEEP_START_CLOCK_H - 19) % 24
+NIGHT_END_H = NIGHT_START_H + SLEEP_DURATION + 1
 BLUE, GREEN, RED = "#1c5885", "#087d71", "#a34e74"
 
 
@@ -288,14 +296,7 @@ def show(results):
 
     def pulse_panel(data, name, overnight, fixed):
         """Compare daytime pulse sizes or overnight pulse intervals on the model clock."""
-        start, end = (
-            (NIGHT_START_H, NIGHT_END_H)
-            if overnight
-            else (  # These windows use elapsed simulation hours, including the 96 h warmup.
-                DAY_START_H,
-                DAY_END_H,
-            )
-        )
+        start, end = (NIGHT_START_H, NIGHT_END_H) if overnight else (DAY_START_H, DAY_END_H)
         duration = end - start
         prefix = "overnight_" if overnight else ""
         hours = data[prefix + "time"] - start
@@ -415,7 +416,7 @@ def show(results):
         footer.set_text(
             powers(data, name)
             + "\nPower relative to dynamic-R baseline."
-            + " Eight days, sampled every 7 min."
+            + f" Eight days, sampled every {SAMPLE_MINUTES} min."
         )
 
     def daily_panel(data, name, fixed):
@@ -460,8 +461,8 @@ def show(results):
         if name != "Baseline":
             base12, base_amp = harmonic(baseline["profile"])
             shape.plot(x, base12, color="#879aa8", lw=1, label=f"Baseline | {base_amp:.2f} pg/mL")
-        # The profile starts at 08:00 with one sample every five minutes.
-        comparison_hours = np.array([4, 10, 16, 22])  # 12:00, 18:00, 00:00, 06:00
+        # Locate the four six-hour clock marks relative to the first retained sample.
+        comparison_hours = np.sort((np.arange(0, 24, 6) - START_CLOCK) % 24)
         indices = comparison_hours * 12
         for ax, values in ((e2, displayed_e2), (shape, full12)):
             ax.scatter(
@@ -476,12 +477,16 @@ def show(results):
         shape.axhline(0, color="#b2bdc4", lw=0.8)
         shape.set_ylabel("12 h E2 component\n(pg/mL)")
         shape.legend(frameon=False, fontsize=9, loc="upper left")
+        ticks = np.unique([0, *comparison_hours, 24])
+        clock_labels = [f"{(START_CLOCK + t) % 24:02d}:00" for t in ticks]
+        sleep_start = (model.SLEEP_START_CLOCK_H - START_CLOCK) % 24
         for ax in axes:
             ax.set_xlim(0, 24)
-            ax.set_xticks(
-                [0, *comparison_hours, 24], ["08:00", "12:00", "18:00", "00:00", "06:00", "08:00"]
-            )
-            ax.axvspan(15, 23, color="#eaf0f5", zorder=0)
+            ax.set_xticks(ticks, clock_labels)
+            # If the plotted day starts during sleep, shade both ends of the axis.
+            ax.axvspan(sleep_start, sleep_start + SLEEP_DURATION, color="#eaf0f5", zorder=0)
+            if sleep_start + SLEEP_DURATION > 24:
+                ax.axvspan(0, sleep_start + SLEEP_DURATION - 24, color="#eaf0f5", zorder=0)
             for hour in comparison_hours:
                 ax.axvline(
                     hour, color="#657988", linestyle="--", linewidth=1, alpha=0.65, zorder=1.5
@@ -544,7 +549,7 @@ def show(results):
             notes.set_text("FFT uses all eight days.\nThe plot opens on day one.")
             footer.set_text(
                 f"{name}   •   {'Fixed R' if fixed else 'Dynamic R'} model run. "
-                "Positive shift = peak delayed from the first sample (08:00).\n"
+                f"Positive shift = peak delayed from the first sample ({START_CLOCK:02d}:00).\n"
                 "Strongest nearby bins uses the ±10% period bands when available. "
                 "These waves represent individual bins."
             )
