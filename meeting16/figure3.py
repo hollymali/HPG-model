@@ -1,35 +1,27 @@
 """Figure 3. Compare baseline with two fixed doses of added estradiol."""
 
-from pathlib import Path
-
 import matplotlib.pyplot as plt
 import numpy as np
 
-from rhythm_fft import PERIODS, band_power, fft_power
-from trace_plots import E2_COLOR, clock_axis, day_and_samples, power_bars
+from plot_utils import E2_COLOR, HERE, SETTINGS, clock_axis, power_bars, read_csv
 
-HERE = Path(__file__).resolve().parent
-DOSES = np.array([0, 30, 100])  # pg/mL, with the untreated case first.
 ADDED_COLOR = "#d88732"
 
 
-def create_figure():
+def main():
     """Plot total E2 on the left and ovarian E2 rhythm power on the right."""
-    # Only one parameter changes across the three simulations.
-    runs = [day_and_samples(added_e2=float(dose)) for dose in DOSES]
-    hours = runs[0][0]
-    ovarian = np.stack([run[1] for run in runs])
-    samples = np.stack([run[3] for run in runs])
-    total = ovarian + DOSES[:, None]
-
-    # Keep ovarian E2 alone for the FFT. Figure 3 orders periods from long to short.
-    periods, power = fft_power(samples)
-    powers = band_power(periods, power)[:, ::-1]
+    hours, baseline, *_ = read_csv("baseline.csv")
+    added_hours, *added = read_csv("added_e2.csv")
+    np.testing.assert_array_equal(hours, added_hours)
+    total = [baseline, *added]
+    # Display periods from long to short. The final column is the Licinio comparison.
+    periods, *model_power, _ = read_csv("fft_power.csv")
+    powers = np.array(model_power)[:, ::-1]
     fig, axes = plt.subplots(2, 2, figsize=(14, 7.2), sharex="col", layout="constrained")
 
     # Each row compares a single dose with the same baseline.
     for i, (trace_ax, power_ax) in enumerate(axes, start=1):
-        dose = DOSES[i]
+        dose = SETTINGS["added_e2_pg_mL"][i - 1]
         trace_ax.plot(hours, total[0], color=E2_COLOR, label="Baseline model", lw=1.5)
         trace_ax.plot(hours, total[i], color=ADDED_COLOR, label="added E2 + ovarian E2", lw=1.3)
         clock_axis(trace_ax)
@@ -38,7 +30,7 @@ def create_figure():
 
         power_bars(
             power_ax,
-            PERIODS[::-1],
+            periods[::-1].astype(int),
             powers[0],
             powers[i],
             "Baseline model",
@@ -53,25 +45,14 @@ def create_figure():
         letter = "AB"[i - 1]
         trace_ax.set_title(f"{letter}. Added E2 (+{dose} pg/mL)", loc="left", fontweight="bold")
         power_ax.set_title("Ovarian Estradiol 3-Day FFT", loc="left", fontweight="bold")
-        print(
-            f"Added E2 {dose:3d} pg/mL, mean ovarian E2 {samples[i].mean():.2f} pg/mL, "
-            f"log10 FFT band powers {np.round(np.log10(powers[i]), 2)}"
-        )
 
     axes[1, 0].set_xlabel("Clock time")
     axes[1, 1].set_xlabel("Target period (h) with ±10% bands")
     for ax in axes.flat:
         ax.spines[["top", "right"]].set_visible(False)
 
-    out = HERE / "figure3.pdf"
-    fig.savefig(out, dpi=300)
+    fig.savefig(HERE / "figure3.pdf", dpi=300)
     plt.close(fig)
-    print(f"Baseline mean {samples[0].mean():.2f} pg/mL")
-    return out
-
-
-def main():
-    print(create_figure())
 
 
 if __name__ == "__main__":

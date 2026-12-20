@@ -1,0 +1,71 @@
+"""Read saved figure data and share plot styling across Figures 1–4."""
+
+import json
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+DATA = HERE / "data"
+SETTINGS = json.loads((DATA / "parameters.json").read_text(encoding="utf-8"))
+REFERENCE = SETTINGS["baseline"]
+LH_DEFAULT = REFERENCE["inhibition_exponent"]
+AMPLITUDE_DEFAULT = REFERENCE["n_amplitude_exponent"]
+PERIODS = np.array(SETTINGS["periods_h"])
+START_CLOCK_H = SETTINGS["start_clock_h"]
+SLEEP_START_CLOCK_H = SETTINGS["sleep_start_h"]
+SLEEP_END_CLOCK_H = SETTINGS["sleep_end_h"]
+E2_COLOR = "#2166a0"
+COLOR_TICKS = (0.25, 0.5, 1, 2, 4)
+
+
+def read_csv(name):
+    """Return numeric columns in header order."""
+    return np.loadtxt(DATA / name, delimiter=",", skiprows=1, unpack=True)
+
+
+def steepness_grid():
+    """Both heatmaps use the same rows and the same baseline parameter pair."""
+    lh, amplitude, *values = read_csv("steepness_grid.csv")
+    x, y = np.unique(lh), np.unique(amplitude)
+    if len(lh) != len(x) * len(y) or len(set(zip(lh, amplitude))) != len(lh):
+        raise ValueError("Expected one row per steepness pair")
+    baseline = np.flatnonzero((lh == LH_DEFAULT) & (amplitude == AMPLITUDE_DEFAULT)).item()
+    raw = np.array(values).T
+    order = np.lexsort((lh, amplitude))
+    relative = (raw[order] / raw[baseline]).reshape(len(y), len(x), -1)
+    return x, y, relative[:, :, :-1], relative[:, :, -1]
+
+
+def add_colorbar(fig, axes, mesh, label="Band power / baseline (±10%)", **options):
+    """Use the same powers of two on every fold-change color scale."""
+    bar = fig.colorbar(mesh, ax=axes, extend="both", ticks=COLOR_TICKS, **options)
+    bar.ax.set_yticklabels([f"{tick:g}×" for tick in COLOR_TICKS])
+    bar.minorticks_off()
+    bar.set_label(label)
+
+
+def clock_axis(ax):
+    """Label a day starting at 08:00 and shade sleep from 23:00 to 07:00."""
+    start = (SLEEP_START_CLOCK_H - START_CLOCK_H) % 24
+    duration = (SLEEP_END_CLOCK_H - SLEEP_START_CLOCK_H) % 24
+    ax.axvspan(start, start + duration, color="0.92", zorder=0)
+    ticks = range(0, 25, 4)
+    ax.set_xticks(ticks, [f"{(START_CLOCK_H + h) % 24:02d}:00" for h in ticks])
+    ax.set_xlim(0, 24)
+
+
+def power_bars(ax, periods, left, right, left_label, right_label, right_color):
+    """Pair each blue reference bar with its comparison on a common log scale."""
+    positions = np.arange(len(periods))
+    ax.set_xticks(positions, periods)
+    ax.set(ylabel="Power", yscale="log")
+    for offset, values, label, color in [
+        (-0.22, left, left_label, E2_COLOR),
+        (0.22, right, right_label, right_color),
+    ]:
+        bars = ax.bar(positions + offset, values, width=0.36, color=color, label=label)
+        # Display the exponent, keeping full precision for each bar height.
+        labels = [rf"$10^{{{np.log10(value):.2f}}}$" for value in values]
+        ax.bar_label(bars, labels=labels, padding=3, fontsize=8)
+    ax.legend(frameon=False, loc="upper left", ncol=2)

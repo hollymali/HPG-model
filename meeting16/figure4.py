@@ -1,31 +1,31 @@
 """Plot nighttime E2 pulse amplitude over the Figure 2 steepness grid."""
 
-from pathlib import Path
-
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.colors import LogNorm
 
-from figure2 import AMPLITUDE_DEFAULT, LH_DEFAULT, STEEPNESS, add_colorbar, steepness_grid
-from MODEL import STEP_H, WARMUP_H, simulate_endocrine
-from trace_plots import clock_axis
+from plot_utils import (
+    AMPLITUDE_DEFAULT,
+    HERE,
+    LH_DEFAULT,
+    SETTINGS,
+    add_colorbar,
+    clock_axis,
+    read_csv,
+    steepness_grid,
+)
 
-HERE = Path(__file__).resolve().parent
-COMPARISON_LH = 2.0
-COMPARISON_AMPLITUDE = 4.5
+COMPARISON_LH = SETTINGS["menopause"]["inhibition_exponent"]
+COMPARISON_AMPLITUDE = SETTINGS["menopause"]["n_amplitude_exponent"]
 
 
-def save_figure(fold):
-    # Compare each marked setting over the first day after warmup.
-    settings = [(LH_DEFAULT, AMPLITUDE_DEFAULT), (COMPARISON_LH, COMPARISON_AMPLITUDE)]
-    models = [
-        simulate_endocrine(output_h=24, inhibition_exponent=lh, n_amplitude_exponent=amp)
-        for lh, amp in settings
-    ]
-    start = round(WARMUP_H / STEP_H)
-    hours = models[0]["time_h"][start:] - WARMUP_H
-    estradiol = np.array([run["E2"][start:] for run in models])
-    sensitivity = np.array([run["R"][start:] for run in models])
+def main():
+    lh, amplitude, _, fold = steepness_grid()
+    hours, e2, *_, r = read_csv("baseline.csv")
+    comparison_hours, comparison_e2, comparison_r = read_csv("menopause.csv")
+    np.testing.assert_array_equal(hours, comparison_hours)
+    estradiol = np.array([e2, comparison_e2])
+    sensitivity = np.array([r, comparison_r])
 
     # The two markers identify the parameter pairs used for the traces below.
     fig = plt.figure(figsize=(13, 10), layout="constrained")
@@ -34,8 +34,8 @@ def save_figure(fold):
     ax = fig.add_subplot(heatmap[0, 1])
     ax.set_box_aspect(0.95)
     mesh = ax.pcolormesh(
-        STEEPNESS,
-        STEEPNESS,
+        lh,
+        amplitude,
         fold,
         shading="nearest",
         cmap="RdBu_r",
@@ -95,11 +95,6 @@ def save_figure(fold):
 
     fig.savefig(HERE / "figure4.pdf", dpi=300)
     plt.close(fig)
-
-
-def main():
-    _, amplitudes = steepness_grid()
-    save_figure(amplitudes)
 
 
 if __name__ == "__main__":
