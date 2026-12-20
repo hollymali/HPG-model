@@ -3,8 +3,8 @@
 import feedback
 import figure1
 import figure2
+import figure3
 import figure4
-import plot_added_e2
 import scn_minimum_rhythm_heatmap
 import sleep_multiplier_rhythm_heatmap
 import steepness_2d_heatmaps
@@ -16,7 +16,7 @@ def main():
     # Build the standalone figures first so they can be reviewed during the sweeps.
     feedback.main()
     figure1.main()
-    plot_added_e2.main()
+    figure3.main()
     visualize_rhythm_mechanisms.save_figure()
 
     # The SCN and sleep sweeps each produce one panel for Figure 2.

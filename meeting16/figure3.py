@@ -1,7 +1,6 @@
 """Figure 3. Compare baseline with two fixed doses of added estradiol."""
 
 from pathlib import Path
-from shutil import copyfile
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -64,11 +63,9 @@ def create_figure():
     for ax in axes.flat:
         ax.spines[["top", "right"]].set_visible(False)
 
-    # Both filenames in the repository refer to the same plot.
-    out = HERE / "added_e2_30_100.pdf"
+    out = HERE / "figure3.pdf"
     fig.savefig(out, dpi=300)
     plt.close(fig)
-    copyfile(out, HERE / "figure3.pdf")
     print(f"Baseline mean {samples[0].mean():.2f} pg/mL")
     return out
 

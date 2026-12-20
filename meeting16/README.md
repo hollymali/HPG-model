@@ -22,7 +22,7 @@ Use these commands to review a single figure. For a complete run, `regenerate.py
 | 2B | `python meeting16/scn_minimum_rhythm_heatmap.py` | SCN maximum stays fixed as the minimum varies. The horizontal axis shows relative amplitude. |
 | 2C | `python meeting16/sleep_multiplier_rhythm_heatmap.py` | The sleep multiplier changes the interval between GnRH pulses. |
 | 2 combined | `python meeting16/figure2.py` | Stacks the three panel PDFs at equal width. Run this after changing any panel. |
-| 3 | `python meeting16/plot_added_e2.py` | Traces show total E2. The FFT uses ovarian E2. The same page is saved as `figure3.pdf` and `added_e2_30_100.pdf`. |
+| 3 | `python meeting16/figure3.py` | Traces show total E2. The FFT uses ovarian E2. |
 | 4 | `python meeting16/figure4.py` | Each nighttime peak is measured from the higher of its two neighboring troughs. The heatmap shows the median relative to baseline. |
 | Mechanism viewer | `python meeting16/visualize_rhythm_mechanisms.py --pdf` | Exports four baseline views. Use `--interactive` to explore the other conditions. |
 
