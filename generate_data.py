@@ -49,9 +49,9 @@ def sample_trace(mask, left, top, x_start, x_end):
     return np.interp(sample_x, columns, rows)
 
 
-def digitize_lh():
+def read_lh_panel():
     """Digitize the LH panel of the original Licinio Subject 2 image."""
-    image = imread(DATA / "licinio_lh_source.png")
+    image = imread(DATA / "Licinio_E2_LH.png")
     if image.shape[:2] != (799, 441):
         raise ValueError("LH calibration requires the original 441 × 799 image")
     # The three channels are identical. Exclude the axes and the LH label.
@@ -59,6 +59,37 @@ def digitize_lh():
     rows = sample_trace(panel < 0.5, left=115, top=364, x_start=114, x_end=350)
     # Rows 513 and 353 mark 0 and 7 IU/L.
     return 7 * (513 - rows) / (513 - 353)
+
+
+def digitize_lh():
+    """Resample the original Subject 2 LH points on the historical Figure 1B grid."""
+    from matplotlib.backends.backend_agg import RendererAgg
+    from matplotlib.path import Path as LinePath
+    from matplotlib.transforms import Affine2D
+
+    points = np.column_stack((LICINIO_MINUTES / 60, read_lh_panel()))
+    # Reproduce the finite width of the original LH line, using only the paper data.
+    # These are the 300 dpi plot's pixels per hour and per IU/L, and its origin
+    # in pixels from the left and top. Agg measures y from the bottom.
+    width, height = 1200, 1440
+    transform = Affine2D().scale(41.46048473669, 84.22200561396)
+    transform.translate(181.34409895833, height - 1423.03176909722)
+    raster = RendererAgg(width, height, 300)
+    pen = raster.new_gc()
+    pen.set_linewidth(1.3)
+    pen.set_capstyle("projecting")
+    pen.set_joinstyle("round")
+    raster.draw_path(pen, LinePath(points), transform)
+
+    # The original gray stroke included one nearly opaque edge pixel where
+    # the lines crossed. Preserve that rounding only if the stroke covers it.
+    alpha = np.asarray(raster.buffer_rgba())[:, :, 3]
+    stroke = alpha == 255
+    stroke[1138, 801] = alpha[1138, 801] >= 254
+
+    # The original readout used integer tick locations and 84.16 pixels per IU/L.
+    rows = sample_trace(stroke[890:1410, 184:1176], left=184, top=890, x_start=181, x_end=1176)
+    return (1423 - rows) / 84.16
 
 
 def digitize_e2():
@@ -184,8 +215,7 @@ def save_traces(licinio, baseline, added, comparison, power):
     """Keep the closing 08:00 point for line plots and add the fixed doses only to total E2."""
     hours = baseline["time_h"][FIRST_DAY] - WARMUP_H
     time = "time_h_from_0800"
-    # Preserve licinio_7min.csv, the archived input for Figure 1B.
-    save("licinio_direct_7min.csv", [time, "estradiol_pg_mL", "lh_IU_L"], zip(*licinio))
+    save("licinio_7min.csv", [time, "estradiol_pg_mL", "lh_IU_L"], zip(*licinio))
     save(
         "baseline.csv",
         [time, "ovarian_e2_pg_mL", "lh_IU_L", "GnRH", "N", "R"],
