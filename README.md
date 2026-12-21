@@ -2,7 +2,7 @@
 
 [MODEL.py](MODEL.py) simulates GnRH, LH and ovarian estradiol (E2). [TEMPERATURE_MODEL.py](TEMPERATURE_MODEL.py) uses E2 and activity to simulate mouse core temperature.
 
-[Feedback diagram](HPG_feedback.pdf) · [Hormone equations](MODEL.docx) · [Temperature equations](TEMPERATURE_MODEL.docx)
+[Feedback diagram](HPG_feedback.pdf) · [Hormone and temperature equations, parameters and sources](MODEL.docx)
 
 ## Redraw a figure
 
