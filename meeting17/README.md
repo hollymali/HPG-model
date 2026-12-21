@@ -1,40 +1,28 @@
 # Meeting 17 core temperature
 
-[Panels A and B](fit_c_baseline_retention.pdf) compare rhythm power across groups. The [24-hour temperature figure](temperature_trace.pdf) compares two individual recordings with model day 6. [Model equations and parameters](MODEL.docx) describe both conditions.
-
-## Temperature model
-
-The model uses 22 °C ambient temperature, 0.31 kcal/h basal heat and a maximum estradiol (E₂) heat contribution of 14.5% of basal heat (0.04495 kcal/h). The E₂ half-saturation is 14 pg/mL and the Hill coefficient is 5. Activity runs from 12:00 to 17:00. Pregnancy adds 14 pg/mL E₂ to ovarian estradiol for both hypothalamic feedback and heat production, and lowers the activity heat input to 26.5% of its nonpregnant value.
-
-## Panels A and B
-
-We sampled model days 4–6 after warmup at five-minute intervals. We computed Fourier power at 24, 12, 8, 6 and 4 h. Mouse bars use ratios of group means from all seven mice per group (Cortes, Xiong et al., Table S1, Fig. 1F–G).
-
-- Panel A expresses nonpregnant power relative to 24 h. The root mean square error (RMSE) is 4.03 percentage points across the four nonreference periods.
-- Panel B expresses pregnancy power relative to nonpregnant power at each period. RMSE is 1.92 percentage points. The model retains 22.64% of 4 h power in pregnancy. The small nonpregnant denominator (0.0366% of 24 h power) makes this ratio sensitive to the analysis window.
-
-## Individual traces
-
-We advanced both mouse recordings by seven clock hours. Mouse 15:00 maps to model 08:00, and mouse 19:00 maps to the start of model activity at 12:00. This alignment was selected after comparing shifts.
-
-| Group | Mouse | Recording days | RMSE |
-| --- | --- | --- | --- |
-| Nonpregnant | CIR12 | 2–3 | 0.596 °C |
-| Late pregnancy | CIR15 | 14–15 | 0.439 °C |
-
-For each group we chose the complete 24-hour window with the lowest RMSE against model day 6. The search covered all control days (153 windows) and pregnancy days 14–17 (21 windows). Each trace contains 288 consecutive five-minute observations without smoothing, rescaling or offsets. These examples describe the selected windows. The group comparisons use all mice independently of this selection.
-
-## Reproduce the figures
-
-From the repository root, run the following commands. The [Meeting 16 instructions](../meeting16/README.md) include the dependencies for both meetings.
+Run these commands from the repo root with NumPy and Matplotlib installed. To redraw the figures from saved data, skip the first command.
 
 ```sh
-python -m pip install numpy matplotlib
-python -B meeting17/temperature_comparison_panels.py
+python -B meeting17/generate_temp_data.py
+python -B meeting17/figure1.py
+python -B meeting17/figure2.py
 ```
 
-This rebuilds both PDFs from the model and [ivy.json](ivy.json), with no saved model output, Git history or CSV files required. Use `--trace-only` for just the 24-hour comparison.
+[MODEL.py](MODEL.py) supplies the hormones and [TEMPERATURE_MODEL.py](TEMPERATURE_MODEL.py) calculates temperature. [Model notes](MODEL.docx) describe both conditions. After changing the model, rerun the generator before plotting.
 
-- [ivy.json](ivy.json) contains the five plotted powers for each of 14 mice and 288 observed temperatures for each of the two selected windows. The measurements match the [published inputs](https://github.com/hollymali/HPG-model/tree/ac3bab41e0e4f34fef61eb3d3a6b9c5076e39a85/meeting17). The two example windows stay fixed during a standard build.
-- To repeat the search across mice, add `--mouse-zip path/to/archive.zip`. The script reads Ivy’s original recordings directly from the ZIP and writes only PDFs. The group bars always use all 14 mice. If you change the model or clock alignment, repeat the search before claiming a new best fit.
-- [TEMPERATURE_MODEL.py](TEMPERATURE_MODEL.py) sets heat inputs and integrates temperature. [mouse_traces.py](mouse_traces.py) selects and checks individual windows. [temperature_comparison_panels.py](temperature_comparison_panels.py) computes the two power ratios and draws both figures.
+## [Figure 1. Temperature rhythms](fit_c_baseline_retention.pdf)
+
+The generator averages [power values](data/mouse_power.csv) across seven mice per group at 24, 12, 8, 6 and 4 hours. It calculates model power at the exact Fourier bins for days 4–6. Panel A compares each nonpregnant power with 24-hour power. Panel B shows pregnancy power as a percentage of nonpregnant power at each period. Both panels read [rhythm_power.csv](data/rhythm_power.csv).
+
+[Table S1, Fig. 1F–G](data/table_s1_power.pdf) is the reference page from the Cortes, Xiong et al. supplement (page 20). No script reads the PDF.
+
+## [Figure 2. One day of temperature](temperature_trace.pdf)
+
+Figure 2 overlays two fixed examples from the original recordings on day 6 of [model_temperature.csv](data/model_temperature.csv). Each trace starts at mouse 15:00, aligned to model 08:00, and spans 288 five-minute samples.
+
+| Condition | Recording | Days |
+| --- | --- | --- |
+| Nonpregnant | [CTL_CIR12.csv](data/CTL_CIR12.csv) | 2–3 |
+| Late pregnancy | [PRE_CIR15.csv](data/PRE_CIR15.csv) | 14–15 |
+
+These examples were chosen for their agreement with the original model. Figure 1 uses all 14 mice.

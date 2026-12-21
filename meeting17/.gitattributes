@@ -1,0 +1,2 @@
+*.pdf binary
+data/*_CIR*.csv -text whitespace=cr-at-eol
