@@ -36,7 +36,6 @@ Use these commands to review a single figure. For a complete run, `regenerate.py
 | 2 | `python meeting16/figure2.py` | Runs the steepness (A), SCN amplitude (B) and sleep multiplier (C) sweeps and writes one combined PDF. |
 | 3 | `python meeting16/figure3.py` | Traces show total E2. The FFT uses ovarian E2. |
 | 4 | `python meeting16/figure4.py` | Each nighttime peak is measured from the higher of its two neighboring troughs. The heatmap shows the median relative to baseline. |
-| Mechanism viewer | `python meeting16/visualize_rhythm_mechanisms.py --pdf` | Exports four baseline views. Use `--interactive` to explore the other conditions. |
 
 The sweeps simulate 42 days after 96 hours of warmup. **Figures 2 and 4 can take many hours.** Their shared steepness grid tests 6,561 pairs. Figure 4 retains 1.5-second resolution and simulates an extra day to locate the last neighboring trough. The full grid involves about 17.8 billion Euler steps. The program prints progress once per completed grid row. Open [Figure 2](figure2.pdf) to inspect all three panels without running the sweeps.
 
