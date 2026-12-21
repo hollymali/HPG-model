@@ -41,7 +41,9 @@ Figure 6 reads two fixed examples directly from [CIR12, days 2–3](data/CTL_CIR
 
 [generate_data.py](generate_data.py) reads both traces from [Subject 2 in Licinio et al. (1998)](data/Licinio_E2_LH.png). Keep the image at its original resolution of 441 × 799 pixels.
 
-- **LH** uses the median row of dark pixels in each column of the middle panel. One day spans columns 114–350. Rows 513 and 353 mark 0 and 7 IU/L.
-- **E2** uses a weighted mean row in each column of the bottom panel. Pixels darker than midgray receive more weight as they get darker. Rows 745.5 and 579 mark 0 and 60 pg/mL. The time calibration spans columns 114.25–351.25 to account for the slight tilt of the axis. We selected this alignment by comparing the trace with the earlier high-resolution digitization.
+For both hormones, the generator finds the center of the plotted line in each column by averaging pixel row numbers. It ignores pixels at or above midgray and gives darker pixels more weight.
+
+- **LH** comes from the middle panel. One day spans columns 114–350. Rows 513 and 353 mark 0 and 7 IU/L.
+- **E2** comes from the bottom panel. One day spans columns 114.25–351.25. Rows 745.5 and 579 mark 0 and 60 pg/mL. The fractional columns account for the slight tilt of the axis. We selected this alignment by comparing the trace with the earlier high-resolution digitization.
 
 The generator interpolates both curves every seven minutes starting at 08:00. Where the vertical axis obscures the line, it uses the first clear column. Figure 1 uses the [206 paired samples](data/licinio_7min.csv) in panels A and B. Only E2 contributes to the three-day spectrum in panel C.

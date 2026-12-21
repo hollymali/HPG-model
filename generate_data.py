@@ -43,34 +43,31 @@ TEMP_WINDOW_H = 72
 TEMP_SAMPLES_PER_HOUR = 12  # One temperature every five minutes.
 
 
-def sample_trace(rows, left, x_start, x_end):
-    """Interpolate the line centers every seven minutes, starting at 08:00."""
-    columns = left + np.arange(len(rows))
+def sample_trace(panel, top, left, x_start, x_end):
+    """Find each column's darkness-weighted center and sample every seven minutes."""
+    weights = np.maximum(0.5 - panel, 0)
+    if not weights.any(axis=0).all():
+        raise ValueError("Missing trace pixels. Check the image and crop.")
+
+    pixel_rows = top + np.arange(panel.shape[0])
+    centers = [np.average(pixel_rows, weights=column) for column in weights.T]
+    columns = left + np.arange(panel.shape[1])
     hours = LICINIO_MINUTES / 60
     sample_x = x_start + (x_end - x_start) * hours / 24
-    return np.interp(sample_x, columns, rows)
+    return np.interp(sample_x, columns, centers)
 
 
 def digitize_lh(image):
     """Read the middle panel, where rows 513 and 353 mark 0 and 7 IU/L."""
-    dark = image[364:512, 115:351] < 128 / 255
-    if not dark.any(axis=0).all():
-        raise ValueError("Missing LH trace pixels. Check the image and crop.")
-    centers = [364 + np.median(np.flatnonzero(column)) for column in dark.T]
-    rows = sample_trace(centers, left=115, x_start=114, x_end=350)
+    panel = image[364:512, 115:351]
+    rows = sample_trace(panel, top=364, left=115, x_start=114, x_end=350)
     return (513 - rows) * 7 / (513 - 353)
 
 
 def digitize_e2(image):
     """Read the bottom panel, where rows 745.5 and 579 mark 0 and 60 pg/mL."""
     panel = image[592:743, 116:353]
-    # Weight the center of each column toward the darkest part of the thin line.
-    weights = np.maximum(0.5 - panel, 0)
-    if not weights.any(axis=0).all():
-        raise ValueError("Missing E2 trace pixels. Check the image and crop.")
-    centers = np.arange(592, 743) @ weights / weights.sum(axis=0, dtype=float)
-    # The time ticks are 237 pixels apart. The vertical axis tilts slightly.
-    rows = sample_trace(centers, left=116, x_start=114.25, x_end=351.25)
+    rows = sample_trace(panel, top=592, left=116, x_start=114.25, x_end=351.25)
     return (745.5 - rows) * 60 / (745.5 - 579)
 
 
