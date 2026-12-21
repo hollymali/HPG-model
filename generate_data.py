@@ -1,13 +1,13 @@
-"""Generate the eight hormone CSVs for Figures 1–4 from the two Licinio images and the HPG model."""
+"""Generate the hormone and temperature CSVs for Figures 1–6."""
 
 import csv
-import sys
 from pathlib import Path
 
 import numpy as np
 from joblib import Parallel, delayed
 from matplotlib.image import imread
 
+import TEMPERATURE_MODEL as thermal
 from MODEL import (
     ADDED_E2_DOSES,
     MENOPAUSE_LH_EXPONENT,
@@ -36,6 +36,12 @@ MINIMA = np.linspace(0, 50, 501)
 MULTIPLIERS = np.linspace(1, 2, 101)
 BANDS = [f"power_{period}h" for period in PERIODS]
 
+# Figures 5 and 6 use model days 4–6 and the periods in Table S1.
+TEMP_PERIODS = np.array([24, 12, 8, 6, 4])
+TEMP_FIRST_DAY = 4
+TEMP_WINDOW_H = 72
+TEMP_SAMPLES_PER_HOUR = 12  # One temperature every five minutes.
+
 
 def sample_trace(mask, left, top, x_start, x_end):
     """Find the center of the plotted line in each column and sample it every 7 min."""
@@ -49,47 +55,16 @@ def sample_trace(mask, left, top, x_start, x_end):
     return np.interp(sample_x, columns, rows)
 
 
-def read_lh_panel():
-    """Digitize the LH panel of the original Licinio Subject 2 image."""
+def digitize_lh():
+    """Read the LH curve from the middle panel of the Subject 2 image."""
     image = imread(DATA / "Licinio_E2_LH.png")
     if image.shape[:2] != (799, 441):
         raise ValueError("LH calibration requires the original 441 × 799 image")
-    # The three channels are identical. Exclude the axes and the LH label.
+    # Exclude the axes and the LH label.
     panel = image[364:512, 115:351, 0]
-    rows = sample_trace(panel < 0.5, left=115, top=364, x_start=114, x_end=350)
+    rows = sample_trace(panel < 128 / 255, left=115, top=364, x_start=114, x_end=350)
     # Rows 513 and 353 mark 0 and 7 IU/L.
-    return 7 * (513 - rows) / (513 - 353)
-
-
-def digitize_lh():
-    """Resample the original Subject 2 LH points on the historical Figure 1B grid."""
-    from matplotlib.backends.backend_agg import RendererAgg
-    from matplotlib.path import Path as LinePath
-    from matplotlib.transforms import Affine2D
-
-    points = np.column_stack((LICINIO_MINUTES / 60, read_lh_panel()))
-    # Reproduce the finite width of the original LH line, using only the paper data.
-    # These are the 300 dpi plot's pixels per hour and per IU/L, and its origin
-    # in pixels from the left and top. Agg measures y from the bottom.
-    width, height = 1200, 1440
-    transform = Affine2D().scale(41.46048473669, 84.22200561396)
-    transform.translate(181.34409895833, height - 1423.03176909722)
-    raster = RendererAgg(width, height, 300)
-    pen = raster.new_gc()
-    pen.set_linewidth(1.3)
-    pen.set_capstyle("projecting")
-    pen.set_joinstyle("round")
-    raster.draw_path(pen, LinePath(points), transform)
-
-    # The original gray stroke included one nearly opaque edge pixel where
-    # the lines crossed. Preserve that rounding only if the stroke covers it.
-    alpha = np.asarray(raster.buffer_rgba())[:, :, 3]
-    stroke = alpha == 255
-    stroke[1138, 801] = alpha[1138, 801] >= 254
-
-    # The original readout used integer tick locations and 84.16 pixels per IU/L.
-    rows = sample_trace(stroke[890:1410, 184:1176], left=184, top=890, x_start=181, x_end=1176)
-    return (1423 - rows) / 84.16
+    return (513 - rows) * 7 / (513 - 353)
 
 
 def digitize_e2():
@@ -203,6 +178,43 @@ def simulate_sweeps():
     return scn, sleep, rows
 
 
+def model_temperatures():
+    """Sample days 4–6 after warmup every five minutes, excluding the closing endpoint."""
+    start = (TEMP_FIRST_DAY - 1) * 24
+    model = thermal.run(output_h=start + TEMP_WINDOW_H)
+    hours = np.arange(TEMP_WINDOW_H * TEMP_SAMPLES_PER_HOUR) / TEMP_SAMPLES_PER_HOUR
+    control = np.interp(start + hours, model["hour"], model["cycling_temperature_c"])
+    pregnant = np.interp(start + hours, model["hour"], model["pregnant_temperature_c"])
+    return hours, control, pregnant
+
+
+def mouse_power():
+    """Average the seven mice per group before computing percentages."""
+    table = np.genfromtxt(
+        DATA / "mouse_power.csv", delimiter=",", names=True, dtype=None, encoding="utf-8"
+    )
+    powers = np.column_stack([table[f"power_{p}h"] for p in TEMP_PERIODS])
+    control = powers[table["group"] == "CTL"]
+    pregnant = powers[table["group"] == "PRE"]
+    return control.mean(axis=0), pregnant.mean(axis=0)
+
+
+def temperature_power_percentages(control, pregnant):
+    """Use the exact FFT bin for each period and the group means from Table S1."""
+    bins = TEMP_WINDOW_H // TEMP_PERIODS
+    model_ctl, model_pre = abs(np.fft.rfft([control, pregnant])[:, bins]) ** 2
+    mouse_ctl, mouse_pre = mouse_power()
+
+    # Panel A compares each control rhythm to 24 h. Panel B compares pregnancy to control.
+    return zip(
+        TEMP_PERIODS,
+        100 * mouse_ctl / mouse_ctl[0],
+        100 * model_ctl / model_ctl[0],
+        100 * mouse_pre / mouse_ctl,
+        100 * model_pre / model_ctl,
+    )
+
+
 def save(name, header, rows):
     """Write a header followed by one row per time, period or parameter setting."""
     with (DATA / name).open("w", newline="", encoding="utf-8") as file:
@@ -249,19 +261,40 @@ def save_sweeps(scn, sleep, rows):
     )
 
 
+def save_temperatures(hours, control, pregnant, power):
+    days = TEMP_FIRST_DAY + (hours // 24).astype(int)
+    save(
+        "model_temperature.csv",
+        ["model_day", "time_h_from_0800", "nonpregnant_c", "pregnant_c"],
+        zip(days, hours % 24, control, pregnant),
+    )
+    save(
+        "rhythm_power.csv",
+        [
+            "period_h",
+            "mouse_strength_pct",
+            "model_strength_pct",
+            "mouse_retained_pct",
+            "model_retained_pct",
+        ],
+        power,
+    )
+
+
 def main():
     licinio = digitize_licinio()
     # Finish every simulation before replacing any CSVs.
     baseline, added, comparison = simulate_traces()
     power = trace_power(baseline, added, licinio)
+    hours, control, pregnant = model_temperatures()
+    temp_power = temperature_power_percentages(control, pregnant)
     sweeps = simulate_sweeps()
 
     save_traces(licinio, baseline, added, comparison, power)
     save_sweeps(*sweeps)
-    print(f"Saved eight CSVs in {DATA}")
+    save_temperatures(hours, control, pregnant, temp_power)
+    print(f"Saved ten CSVs in {DATA}")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1:
-        raise SystemExit("Usage: python generate_data.py")
     main()

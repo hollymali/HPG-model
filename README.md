@@ -19,11 +19,11 @@ Run `python -m pip install -r requirements.txt` once from the repository root. T
 
 ## Recompute the data
 
-Both generators write to [data/](data/). Run the one you need, then rerun the relevant figure scripts. After changing shared hormone parameters in `MODEL.py`, run both generators so that the plotted data and labels agree.
+Run `python -B generate_data.py` to rebuild all ten hormone and temperature CSVs in [data/](data/), then rerun the relevant figure scripts. **The full sweeps can take many hours.**
 
 ### Hormones · Figures 1–4
 
-`python -B generate_data.py` digitizes the two Licinio images and runs the hormone simulations. The sweeps use joblib across all available CPU cores (`n_jobs=-1`). **The full sweeps can take many hours.**
+The generator digitizes the two Licinio images and runs the hormone simulations. The sweeps use joblib across all available CPU cores (`n_jobs=-1`).
 
 - `baseline.csv`, `added_e2.csv` and `menopause.csv` cover the first 24 hours after 96 hours of warmup. The interval is 1.5 seconds, from 08:00 to the next 08:00.
 - `licinio_7min.csv` contains the observed E2 and LH traces used in Figure 1. `fft_power.csv` contains the three-day E2 power comparisons. The FFT uses seven-minute samples and excludes the closing endpoint. [rhythm_fft.py](rhythm_fft.py) sums power within ±10% of each target period.
@@ -31,7 +31,7 @@ Both generators write to [data/](data/). Run the one you need, then rerun the re
 
 ### Temperature · Figures 5–6
 
-`python -B generate_temp_data.py` runs the temperature model and saves `model_temperature.csv` and `rhythm_power.csv`. It samples model days 4–6 every five minutes and uses the exact FFT bins for 24, 12, 8, 6 and 4 hours.
+The generator runs the temperature model and saves `model_temperature.csv` and `rhythm_power.csv`. It samples model days 4–6 every five minutes and uses the exact FFT bins for 24, 12, 8, 6 and 4 hours.
 
 Figure 5 averages [mouse power](data/mouse_power.csv) across seven mice per group. Panel A compares nonpregnant power with 24-hour power. Panel B shows pregnancy power as a percentage of nonpregnant power at each period. [Table S1, Fig. 1F–G](data/table_s1_power.pdf) is included for reference (Cortes, Xiong et al., supplement page 20).
 
@@ -46,8 +46,4 @@ Figure 6 reads two fixed examples directly from [CIR12, days 2–3](data/CTL_CIR
 
 For each panel the generator finds the median row of dark pixels in each column and interpolates the positions every seven minutes, starting at 08:00. The first clear column supplies the starting value where the vertical axis obscures the line.
 
-### Why Figure 1B uses a second sampling step
-
-The original Figure 1B values include the effect of a 1.3-point line on a 300 dpi grid. To reproduce that trace, `digitize_lh()` applies the same line width and grid to the 206 points from `read_lh_panel()` in memory. It samples the center of the stroke using the historical scale of 84.16 pixels per IU/L. At one crossing, pixel (801, 1138) rounded to the line color in the earlier rendering. The code counts that pixel at 254/255 coverage to preserve the original rounding. This changes one sample by 0.00066 IU/L.
-
-The resulting LH values differ from the first pass by 0.036 IU/L on average in absolute terms. Both panels A and B read the same generated CSV. Only E2 contributes to the three-day spectrum in panel C.
+Figure 1 uses the 206 paired samples in panels A and B. Only E2 contributes to the three-day spectrum in panel C.
