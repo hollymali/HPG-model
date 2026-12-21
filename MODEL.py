@@ -56,8 +56,6 @@ def simulate_endocrine(
     added_e2=0.0,
     for_fft=False,
     *,
-    fixed_r=None,
-    constant_scn=False,
     e2_only=False,
     production_scale=REFERENCE["production_scale"],
     activation_midpoint=REFERENCE["activation_midpoint"],
@@ -82,22 +80,18 @@ def simulate_endocrine(
 ):
     """Simulate one parameter setting with Euler's method.
 
-    Full traces include warmup and the closing point. e2_only returns just
-    ovarian E2. for_fft samples ovarian E2 every seven minutes after warmup.
+    Full traces include warmup and the closing point. e2_only returns the
+    same ovarian E2 array without storing the other state traces. for_fft
+    takes precedence and samples ovarian E2 every seven minutes after warmup.
     """
     end = round((warmup_h + output_h) / step_h)
     time_h = np.arange(end + 1) * step_h
     clock_h = (time_h + START_CLOCK_H) % 24
     sleep = (clock_h >= SLEEP_START_CLOCK_H) | (clock_h < SLEEP_END_CLOCK_H)
 
-    # The constant SCN condition holds the daily mean and keeps sleep timing unchanged.
-    peak = REFERENCE["scn_max"]
-    if constant_scn:
-        scn = np.full_like(time_h, (peak + scn_min) / 2)
-    else:
-        phase = 2 * np.pi / 24 * (time_h % 24 - scn_phase)
-        wave = (1 + np.cos(phase)) / 2
-        scn = scn_min + (peak - scn_min) * wave
+    phase = 2 * np.pi / 24 * (time_h % 24 - scn_phase)
+    wave = (1 + np.cos(phase)) / 2
+    scn = scn_min + (REFERENCE["scn_max"] - scn_min) * wave
 
     # These Hill equation terms stay constant throughout the run.
     feedback_scale = n_e2_midpoint**e2_feedback_exponent
@@ -151,9 +145,7 @@ def simulate_endocrine(
         r_rate = inhibition_scale / (inhibition_scale + lh**inhibition_exponent) - responsiveness
         lh_drive = lh**activation_exponent
         activation = lh_drive / (activation_scale + lh_drive)
-        # A fixed R affects production only. We still track the natural response.
-        active_r = responsiveness if fixed_r is None else fixed_r
-        e2_rate = production_scale * active_r * activation - e2_decay * e2
+        e2_rate = production_scale * responsiveness * activation - e2_decay * e2
 
         # All rates are known, so we can now advance every variable one step.
         phi = next_phi

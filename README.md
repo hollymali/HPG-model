@@ -23,7 +23,7 @@ Both generators write to [data/](data/). Run the one you need, then rerun the re
 
 ### Hormones · Figures 1–4
 
-`python -B generate_data.py` digitizes the two Licinio images and runs the hormone simulations. **The full sweeps can take many hours.**
+`python -B generate_data.py` digitizes the two Licinio images and runs the hormone simulations. The sweeps use joblib across all available CPU cores (`n_jobs=-1`). **The full sweeps can take many hours.**
 
 - `baseline.csv`, `added_e2.csv` and `menopause.csv` cover the first 24 hours after 96 hours of warmup. The interval is 1.5 seconds, from 08:00 to the next 08:00.
 - `licinio_7min.csv` and `fft_power.csv` provide the observed traces and three-day power comparisons. The FFT uses seven-minute samples and excludes the closing endpoint. [rhythm_fft.py](rhythm_fft.py) sums power within ±10% of each target period.
@@ -41,7 +41,7 @@ Figure 6 reads two fixed examples directly from [CIR12, days 2–3](data/CTL_CIR
 
 The [Figure 1 CSV](data/licinio_7min.csv) contains 206 paired E2 and LH samples for Subject 2 from Licinio et al. (1998), taken seven minutes apart starting at 08:00. It matches the [original Figure 1 input](https://github.com/hollymali/HPG-model/blob/ac3bab41e0e4f34fef61eb3d3a6b9c5076e39a85/meeting16/licinio_7min.csv) exactly.
 
-Keep the two source images at their original resolution. To preview the digitized traces without running simulations or writing files, use `python -B generate_data.py --preview-licinio`.
+Keep the two source images at their original resolution.
 
 - **LH** comes from the gray Licinio line on the first day of [Meeting 15 Figure 1B](data/meeting15_figure1.png). This is a second digitization of a plotted reference curve. The script selects pixels with RGB (96, 96, 96), excluding the red model. One day spans columns 181–1176. Row 1423 marks zero and the scale is 84.16 pixels per IU/L.
 - **E2** comes from the black curve in the [Meeting 12 estradiol image](data/licinio_e2_source.png). The script selects grayscale values below 128. One day spans columns 287–1145, and rows 826 and 220 mark 0 and 60 pg/mL.

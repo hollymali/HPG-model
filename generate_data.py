@@ -1,13 +1,12 @@
 """Generate the eight hormone CSVs for Figures 1–4 from the two Licinio images and the HPG model."""
 
-import argparse
 import csv
-from concurrent.futures import ProcessPoolExecutor
-from itertools import repeat
+import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from joblib import Parallel, delayed
+from matplotlib.image import imread
 
 from MODEL import (
     ADDED_E2_DOSES,
@@ -51,12 +50,12 @@ def sample_trace(mask, left, top, x_start, x_end):
 
 def digitize_lh():
     """Read the first day of the gray Licinio curve in Meeting 15 Figure 1B."""
-    with Image.open(DATA / "meeting15_figure1.png") as image:
-        if image.size != (3240, 2400):
-            raise ValueError("LH calibration requires the original 3240 × 2400 figure")
-        panel = np.asarray(image.crop((184, 890, 1176, 1410)).convert("RGB"))
-    # Exact gray excludes the red model, the sleep shading and antialiased edges.
-    gray = np.all(panel == (96, 96, 96), axis=2)
+    image = imread(DATA / "meeting15_figure1.png")
+    if image.shape[:2] != (2400, 3240):
+        raise ValueError("LH calibration requires the original 3240 × 2400 figure")
+    # Matplotlib reads PNG channels on [0, 1]. Match RGB (96, 96, 96) and ignore alpha.
+    rgb = image[890:1410, 184:1176, :3]
+    gray = np.all(np.rint(rgb * 255) == 96, axis=2)
     rows = sample_trace(gray, left=184, top=890, x_start=181, x_end=1176)
     # Row 1423 is zero. Each IU/L spans 84.16 pixels upward.
     return (1423 - rows) / 84.16
@@ -64,11 +63,12 @@ def digitize_lh():
 
 def digitize_e2():
     """Read the black estradiol curve from the Meeting 12 source image."""
-    with Image.open(DATA / "licinio_e2_source.png") as image:
-        if image.size != (1226, 1024):
-            raise ValueError("E2 calibration requires the original 1226 × 1024 image")
-        panel = np.asarray(image.crop((291, 270, 1146, 800)).convert("L"))
-    rows = sample_trace(panel < 128, left=291, top=270, x_start=287, x_end=1145)
+    image = imread(DATA / "licinio_e2_source.png")
+    if image.shape[:2] != (1024, 1226):
+        raise ValueError("E2 calibration requires the original 1226 × 1024 image")
+    # The grayscale source has identical red, green and blue channels.
+    panel = image[270:800, 291:1146, 0]
+    rows = sample_trace(panel < 128 / 255, left=291, top=270, x_start=287, x_end=1145)
     # The zero and 60 pg/mL ticks are at rows 826 and 220.
     return (826 - rows) * 60 / (826 - 220)
 
@@ -158,14 +158,14 @@ def sweep_power(parameter, value):
 
 def simulate_sweeps():
     """Keep one row per setting, with raw powers and amplitudes for both heatmaps."""
-    with ProcessPoolExecutor(max_workers=8) as pool:
+    with Parallel(n_jobs=-1) as parallel:
         print("Running SCN sweep...", flush=True)
-        scn = list(pool.map(sweep_power, repeat("scn_min"), MINIMA))
+        scn = parallel(delayed(sweep_power)("scn_min", value) for value in MINIMA)
         print("Running sleep sweep...", flush=True)
-        sleep = list(pool.map(sweep_power, repeat("sleep_multiplier"), MULTIPLIERS))
+        sleep = parallel(delayed(sweep_power)("sleep_multiplier", value) for value in MULTIPLIERS)
         rows = []
         for i, amplitude in enumerate(STEEPNESS, 1):
-            cells = pool.map(cell_statistics, repeat(amplitude), STEEPNESS)
+            cells = parallel(delayed(cell_statistics)(amplitude, lh) for lh in STEEPNESS)
             for lh, (powers, median) in zip(STEEPNESS, cells):
                 rows.append([lh, amplitude, *powers, median])
             print(f"Completed steepness row {i}/{len(STEEPNESS)}", flush=True)
@@ -218,36 +218,8 @@ def save_sweeps(scn, sleep, rows):
     )
 
 
-def preview_licinio(hours, e2, lh):
-    """Display the digitized data without running the model."""
-    import matplotlib.pyplot as plt
-
-    fig, axes = plt.subplots(2, 1, sharex=True, figsize=(10, 5), layout="constrained")
-    fig.suptitle("Licinio et al. (1998), Subject 2")
-    for ax, values, label in zip(axes, (e2, lh), ("E2 (pg/mL)", "LH (IU/L)")):
-        ax.plot(hours, values, ".-", color="#606060", markersize=3, linewidth=1)
-        ax.set_ylabel(label)
-        ax.set_ylim(bottom=0)
-    ticks = np.arange(0, 25, 4)
-    axes[1].set_xticks(ticks, [f"{(8 + h) % 24:02d}:00" for h in ticks])
-    axes[1].set(xlim=(0, 24), xlabel="Clock time")
-    plt.show()
-
-
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--preview-licinio",
-        action="store_true",
-        help="Show the two digitized traces without running simulations or writing files.",
-    )
-    args = parser.parse_args()
-
     licinio = digitize_licinio()
-    if args.preview_licinio:
-        preview_licinio(*licinio)
-        return
-
     # Finish every simulation before replacing any CSVs.
     baseline, added, comparison = simulate_traces()
     power = trace_power(baseline, added, licinio)
@@ -259,4 +231,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        raise SystemExit("Usage: python generate_data.py")
     main()
