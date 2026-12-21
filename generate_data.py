@@ -43,22 +43,22 @@ def sample_trace(mask, left, top, x_start, x_end):
         raise ValueError("Missing trace pixels. Check the source image and crop.")
     rows = [top + np.median(np.flatnonzero(column)) for column in mask.T]
     columns = left + np.arange(mask.shape[1])
-    sample_x = x_start + (x_end - x_start) * LICINIO_MINUTES / 1440
+    hours = LICINIO_MINUTES / 60
+    sample_x = x_start + (x_end - x_start) * hours / 24
     # At 08:00 the vertical axis obscures the line. Use the first clear column.
     return np.interp(sample_x, columns, rows)
 
 
 def digitize_lh():
-    """Read the first day of the gray Licinio curve in Meeting 15 Figure 1B."""
-    image = imread(DATA / "meeting15_figure1.png")
-    if image.shape[:2] != (2400, 3240):
-        raise ValueError("LH calibration requires the original 3240 × 2400 figure")
-    # Matplotlib reads PNG channels on [0, 1]. Match RGB (96, 96, 96) and ignore alpha.
-    rgb = image[890:1410, 184:1176, :3]
-    gray = np.all(np.rint(rgb * 255) == 96, axis=2)
-    rows = sample_trace(gray, left=184, top=890, x_start=181, x_end=1176)
-    # Row 1423 is zero. Each IU/L spans 84.16 pixels upward.
-    return (1423 - rows) / 84.16
+    """Digitize the LH panel of the original Licinio Subject 2 image."""
+    image = imread(DATA / "licinio_lh_source.png")
+    if image.shape[:2] != (799, 441):
+        raise ValueError("LH calibration requires the original 441 × 799 image")
+    # The three channels are identical. Exclude the axes and the LH label.
+    panel = image[364:512, 115:351, 0]
+    rows = sample_trace(panel < 0.5, left=115, top=364, x_start=114, x_end=350)
+    # Rows 513 and 353 mark 0 and 7 IU/L.
+    return 7 * (513 - rows) / (513 - 353)
 
 
 def digitize_e2():
@@ -184,7 +184,8 @@ def save_traces(licinio, baseline, added, comparison, power):
     """Keep the closing 08:00 point for line plots and add the fixed doses only to total E2."""
     hours = baseline["time_h"][FIRST_DAY] - WARMUP_H
     time = "time_h_from_0800"
-    save("licinio_7min.csv", [time, "estradiol_pg_mL", "lh_IU_L"], zip(*licinio))
+    # Preserve licinio_7min.csv, the archived input for Figure 1B.
+    save("licinio_direct_7min.csv", [time, "estradiol_pg_mL", "lh_IU_L"], zip(*licinio))
     save(
         "baseline.csv",
         [time, "ovarian_e2_pg_mL", "lh_IU_L", "GnRH", "N", "R"],

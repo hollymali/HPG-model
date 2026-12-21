@@ -26,7 +26,7 @@ Both generators write to [data/](data/). Run the one you need, then rerun the re
 `python -B generate_data.py` digitizes the two Licinio images and runs the hormone simulations. The sweeps use joblib across all available CPU cores (`n_jobs=-1`). **The full sweeps can take many hours.**
 
 - `baseline.csv`, `added_e2.csv` and `menopause.csv` cover the first 24 hours after 96 hours of warmup. The interval is 1.5 seconds, from 08:00 to the next 08:00.
-- `licinio_7min.csv` and `fft_power.csv` provide the observed traces and three-day power comparisons. The FFT uses seven-minute samples and excludes the closing endpoint. [rhythm_fft.py](rhythm_fft.py) sums power within ±10% of each target period.
+- `licinio_direct_7min.csv` contains the two traces digitized from the paper. `fft_power.csv` contains the three-day E2 power comparisons. The FFT uses seven-minute samples and excludes the closing endpoint. [rhythm_fft.py](rhythm_fft.py) sums power within ±10% of each target period.
 - `steepness_grid.csv`, `scn_sweep.csv` and `sleep_sweep.csv` store raw power for 42 days. Figures 2 and 4 share the 6,561 steepness pairs. Figure 4 measures each nighttime peak above the higher of its two neighboring troughs at full resolution. An extra day supplies the final trough.
 
 ### Temperature · Figures 5–6
@@ -37,15 +37,13 @@ Figure 5 averages [mouse power](data/mouse_power.csv) across seven mice per grou
 
 Figure 6 reads two fixed examples directly from [CIR12, days 2–3](data/CTL_CIR12.csv) and [CIR15, days 14–15](data/PRE_CIR15.csv). Mouse 15:00 aligns with model 08:00. Each trace spans 288 five-minute observations. These examples were chosen for their agreement with the original model. Figure 5 uses all 14 mice.
 
-## Reproduce the Licinio traces
+## Licinio data and Figure 1
 
-The [Figure 1 CSV](data/licinio_7min.csv) contains 206 paired E2 and LH samples for Subject 2 from Licinio et al. (1998), taken seven minutes apart starting at 08:00. It matches the [original Figure 1 input](https://github.com/hollymali/HPG-model/blob/ac3bab41e0e4f34fef61eb3d3a6b9c5076e39a85/meeting16/licinio_7min.csv) exactly.
+[Figure 1](figure1.pdf) uses the [archived seven-minute samples](data/licinio_7min.csv) for panels A and B. The generator leaves this file untouched. Its LH series was previously sampled from the gray line in Meeting 15 Figure 1B. The line width and pixel grid changed the values slightly.
 
-Keep the two source images at their original resolution.
+For analysis, use the [direct digitization](data/licinio_direct_7min.csv). [generate_data.py](generate_data.py) reads both traces from Licinio et al. (1998), Subject 2. The 206 times and E2 values match the archived file exactly. The LH values differ by 0.036 IU/L on average in absolute terms, with a maximum difference of 0.320 IU/L. Only E2 enters the three-day spectrum in panel C.
 
-- **LH** comes from the gray Licinio line on the first day of [Meeting 15 Figure 1B](data/meeting15_figure1.png). This is a second digitization of a plotted reference curve. The script selects pixels with RGB (96, 96, 96), excluding the red model. One day spans columns 181–1176. Row 1423 marks zero and the scale is 84.16 pixels per IU/L.
-- **E2** comes from the black curve in the [Meeting 12 estradiol image](data/licinio_e2_source.png). The script selects grayscale values below 128. One day spans columns 287–1145, and rows 826 and 220 mark 0 and 60 pg/mL.
+- **LH** comes from the middle panel of the [Licinio Subject 2 image](data/licinio_lh_source.png). The 08:00 ticks span columns 114–350. Rows 513 and 353 mark 0 and 7 IU/L.
+- **E2** comes from the [higher-resolution estradiol image](data/licinio_e2_source.png). The 08:00 ticks span columns 287–1145. Rows 826 and 220 mark 0 and 60 pg/mL.
 
-For each column the script takes the median row of the selected pixels. It linearly interpolates those row positions every seven minutes. At 08:00 the axis obscures the line, so the first visible column supplies the starting value. The reconstructed method reproduces the original CSV exactly at eight decimal places. Figure 1 interpolates the paired values onto the model clock for panels A and B and repeats one day of E2 for the three-day spectrum in panel C.
-
-The [Meeting 15 plotting code](https://github.com/hollymali/HPG-model/blob/ac3bab41e0e4f34fef61eb3d3a6b9c5076e39a85/figure1.py) drew its gray LH line using the [earlier image digitizer](https://github.com/hollymali/HPG-model/blob/ac3bab41e0e4f34fef61eb3d3a6b9c5076e39a85/digitize_licinio.py). Sampling that rendered line again accounts for the difference between Meeting 16 LH and the first extraction directly from the paper image.
+Keep both images at their original resolution. For each trace the generator finds the median row of the dark pixels in each column and interpolates the row positions every seven minutes. At 08:00 the axis obscures the line, so the first clear column supplies the starting value.
