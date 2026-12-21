@@ -20,7 +20,7 @@ python -B meeting16/figure4.py
 | [3](figure3.pdf) | `baseline.csv`, `added_e2.csv`, `fft_power.csv` | Total E2 traces and ovarian E2 power with 30 or 100 pg/mL added |
 | [4](figure4.pdf) | `steepness_grid.csv`, `baseline.csv`, `menopause.csv` | Median nighttime E2 amplitude relative to baseline, plus E2 and ovarian sensitivity traces |
 
-The [feedback diagram](HPG_feedback.pdf) is a static image. The [mechanism viewer](visualize_rhythm_mechanisms.pdf) runs its own simulations. Use `python -B meeting16/visualize_rhythm_mechanisms.py --pdf` to export it or `--interactive` to explore conditions. [Meeting 17](../meeting17/README.md) has its own build.
+The [feedback diagram](HPG_feedback.pdf) is a static image. [Meeting 17](../meeting17/README.md) has its own build.
 
 ## Generate all eight CSVs
 
