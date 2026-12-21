@@ -13,37 +13,37 @@ def main():
     """Plot total E2 on the left and ovarian E2 rhythm power on the right."""
     hours, baseline, *_ = read_csv("baseline.csv")
     added_hours, *added = read_csv("added_e2.csv")
-    np.testing.assert_array_equal(hours, added_hours)
-    total = [baseline, *added]
-    # Display periods from long to short. The final column is the Licinio comparison.
-    periods, *model_power, _ = read_csv("fft_power.csv")
-    powers = np.array(model_power)[:, ::-1]
+    if not np.array_equal(hours, added_hours):
+        raise ValueError("Baseline and added E2 must share the same clock.")
+
+    # Show long periods first and skip the last column, which holds the Licinio data.
+    periods, baseline_power, *added_power, _ = read_csv("fft_power.csv")[:, ::-1]
     fig, axes = plt.subplots(2, 2, figsize=(14, 7.2), sharex="col", layout="constrained")
 
     # Each row compares a single dose with the same baseline.
-    for i, (trace_ax, power_ax) in enumerate(axes, start=1):
-        dose = ADDED_E2_DOSES[i - 1]
-        trace_ax.plot(hours, total[0], color=E2_COLOR, label="Baseline model", lw=1.5)
-        trace_ax.plot(hours, total[i], color=ADDED_COLOR, label="added E2 + ovarian E2", lw=1.3)
+    for i, (trace_ax, power_ax) in enumerate(axes):
+        dose = ADDED_E2_DOSES[i]
+        trace_ax.plot(hours, baseline, color=E2_COLOR, label="Baseline model", lw=1.5)
+        trace_ax.plot(hours, added[i], color=ADDED_COLOR, label="added E2 + ovarian E2", lw=1.3)
         clock_axis(trace_ax)
-        trace_ax.set(ylabel="E2 (pg/mL)", ylim=(0, 1.2 * max(total[0].max(), total[i].max())))
+        trace_ax.set(ylabel="E2 (pg/mL)", ylim=(0, 1.2 * max(baseline.max(), added[i].max())))
         trace_ax.legend(frameon=False, ncol=2, loc="upper right")
 
         power_bars(
             power_ax,
-            periods[::-1].astype(int),
-            powers[0],
-            powers[i],
+            periods.astype(int),
+            baseline_power,
+            added_power[i],
             "Baseline model",
             f"+{dose} pg/mL added E2",
             ADDED_COLOR,
         )
         # The high dose nearly suppresses ovarian production. Scale each log axis separately.
-        log_power = np.log10(powers[[0, i]])
+        log_power = np.log10([baseline_power, added_power[i]])
         low, high = log_power.min(), log_power.max()
         span = max(high - low, 1.0)
         power_ax.set_ylim(10 ** (low - 0.08 * span), 10 ** (high + 0.24 * span))
-        letter = "AB"[i - 1]
+        letter = "AB"[i]
         trace_ax.set_title(f"{letter}. Added E2 (+{dose} pg/mL)", loc="left", fontweight="bold")
         power_ax.set_title("Ovarian Estradiol 3-Day FFT", loc="left", fontweight="bold")
 

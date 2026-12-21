@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import numpy as np
+from matplotlib.colors import LogNorm
 
 from MODEL import REFERENCE, SLEEP_END_CLOCK_H, SLEEP_START_CLOCK_H, START_CLOCK_H
 
@@ -20,16 +21,30 @@ def read_csv(name):
 
 
 def steepness_grid():
-    """Both heatmaps use the same rows and the same baseline parameter pair."""
+    """Return the two axes, six power maps and nighttime amplitude relative to baseline."""
     lh, amplitude, *values = read_csv("steepness_grid.csv")
     x, y = np.unique(lh), np.unique(amplitude)
     if len(lh) != len(x) * len(y) or len(set(zip(lh, amplitude))) != len(lh):
         raise ValueError("Expected one row per steepness pair")
     baseline = np.flatnonzero((lh == LH_DEFAULT) & (amplitude == AMPLITUDE_DEFAULT)).item()
     raw = np.array(values).T
+    # Each row holds one amplitude exponent, with LH increasing across columns.
     order = np.lexsort((lh, amplitude))
     relative = (raw[order] / raw[baseline]).reshape(len(y), len(x), -1)
     return x, y, relative[:, :, :-1], relative[:, :, -1]
+
+
+def heatmap(ax, x, y, values):
+    """Use the same log scale for all fold changes in Figures 2 and 4."""
+    return ax.pcolormesh(
+        x,
+        y,
+        values,
+        shading="nearest",
+        cmap="RdBu_r",
+        norm=LogNorm(vmin=COLOR_TICKS[0], vmax=COLOR_TICKS[-1]),
+        rasterized=True,
+    )
 
 
 def add_colorbar(fig, axes, mesh, label="Band power / baseline (±10%)", **options):

@@ -1,16 +1,17 @@
-"""Plot nighttime E2 pulse amplitude over the Figure 2 steepness grid."""
+"""Figure 4. Compare nighttime E2 amplitude and daily traces at two grid settings."""
 
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.colors import LogNorm
 
 from MODEL import MENOPAUSE_LH_EXPONENT
 from plotting import (
     AMPLITUDE_DEFAULT,
+    E2_COLOR,
     HERE,
     LH_DEFAULT,
     add_colorbar,
     clock_axis,
+    heatmap,
     read_csv,
     steepness_grid,
 )
@@ -20,43 +21,31 @@ def main():
     lh, amplitude, _, fold = steepness_grid()
     hours, e2, *_, r = read_csv("baseline.csv")
     comparison_hours, comparison_e2, comparison_r = read_csv("menopause.csv")
-    np.testing.assert_array_equal(hours, comparison_hours)
+    if not np.array_equal(hours, comparison_hours):
+        raise ValueError("Baseline and menopause must share the same clock.")
     estradiol = np.array([e2, comparison_e2])
     sensitivity = np.array([r, comparison_r])
 
     # The two markers identify the parameter pairs used for the traces below.
     fig = plt.figure(figsize=(13, 10), layout="constrained")
     panels = fig.add_gridspec(2, 2, height_ratios=(5, 4.25))
-    heatmap = panels[0, :].subgridspec(1, 3, width_ratios=(1, 3.2, 1))
-    ax = fig.add_subplot(heatmap[0, 1])
+    top = panels[0, :].subgridspec(1, 3, width_ratios=(1, 3.2, 1))
+    ax = fig.add_subplot(top[0, 1])
     ax.set_box_aspect(0.95)
-    mesh = ax.pcolormesh(
-        lh,
-        amplitude,
-        fold,
-        shading="nearest",
-        cmap="RdBu_r",
-        norm=LogNorm(vmin=0.25, vmax=4),
-        rasterized=True,
-    )
-    ax.plot(
-        LH_DEFAULT,
-        AMPLITUDE_DEFAULT,
-        "o",
-        color="white",
-        markeredgecolor="black",
-        clip_on=False,
-        label="Baseline",
-    )
-    ax.plot(
-        MENOPAUSE_LH_EXPONENT,
-        AMPLITUDE_DEFAULT,
-        "s",
-        color="white",
-        markeredgecolor="black",
-        clip_on=False,
-        label="Comparison",
-    )
+    mesh = heatmap(ax, lh, amplitude, fold)
+    for exponent, marker, label in [
+        (LH_DEFAULT, "o", "Baseline"),
+        (MENOPAUSE_LH_EXPONENT, "s", "Comparison"),
+    ]:
+        ax.plot(
+            exponent,
+            AMPLITUDE_DEFAULT,
+            marker,
+            color="white",
+            markeredgecolor="black",
+            clip_on=False,
+            label=label,
+        )
     ax.set(
         xlim=(0.975, 5.025),
         ylim=(0.975, 5.025),
@@ -80,7 +69,7 @@ def main():
         e2_ax = fig.add_subplot(rows[0])
         r_ax = fig.add_subplot(rows[1], sharex=e2_ax)
         e2_ax.set_title(title, loc="left", fontweight="bold")
-        e2_ax.plot(hours, estradiol[run], color="#2166a0", lw=1.2)
+        e2_ax.plot(hours, estradiol[run], color=E2_COLOR, lw=1.2)
         r_ax.plot(hours, sensitivity[run], color="#71468c", lw=1.2)
         e2_ax.set(ylabel="Ovarian E2 (pg/mL)", ylim=(0, 1.05 * estradiol.max()))
         r_ax.set(ylabel="Ovarian sensitivity (R)", ylim=(0, 1.05), xlabel="Clock time")

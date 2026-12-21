@@ -4,7 +4,6 @@ from io import BytesIO
 
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.colors import LogNorm
 from matplotlib.patheffects import withStroke
 from pypdf import PdfReader, PdfWriter, Transformation
 
@@ -14,6 +13,7 @@ from plotting import (
     HERE,
     LH_DEFAULT,
     add_colorbar,
+    heatmap,
     read_csv,
     steepness_grid,
 )
@@ -25,10 +25,11 @@ SLEEP_DEFAULT = REFERENCE["sleep_multiplier"]
 
 
 def sweep(name, baseline):
-    axis, *powers = read_csv(name)
-    power = np.array(powers).T
+    """Divide each period's power by its value at the baseline setting."""
+    table = read_csv(name)
+    axis, power = table[0], table[1:]
     index = np.flatnonzero(axis == baseline).item()
-    return axis, power / power[index]
+    return axis, power / power[:, [index]]
 
 
 def plot_sweep(x, fold, *, ticks, labels, baseline, note, title, pad, xlabel):
@@ -37,22 +38,14 @@ def plot_sweep(x, fold, *, ticks, labels, baseline, note, title, pad, xlabel):
     ax.spines[["top", "right"]].set_visible(False)
     ax.set_title(title, loc="left", fontsize=18, fontweight="bold", pad=pad)
 
-    # The input has one row per simulation. Transpose so the 1 h band is on top.
+    # Each row represents one period, with the one-hour rhythm at the top.
     rows = np.arange(len(PERIODS))
-    mesh = ax.pcolormesh(
-        x,
-        rows,
-        fold.T,
-        shading="nearest",
-        cmap="RdBu_r",
-        norm=LogNorm(vmin=0.25, vmax=4),
-        rasterized=True,
-    )
+    mesh = heatmap(ax, x, rows, fold)
     ax.set_yticks(rows, [f"{period:g}" for period in PERIODS])
     ax.set_xticks(ticks, labels)
     ax.set(ylim=(len(PERIODS) - 0.5, -0.5), xlabel=xlabel, ylabel="E2 rhythm period (h)")
 
-    # A dashed line locates the baseline parameter even in dark regions of the map.
+    # A white outline keeps the baseline visible on dark cells.
     ax.axvline(
         baseline,
         color="#333333",
@@ -70,15 +63,7 @@ def steepness_panel():
     lh, amplitude, fold, _ = steepness_grid()
     fig, axes = plt.subplots(2, 3, figsize=(12, 7), sharex=True, sharey=True, layout="constrained")
     for band, (ax, period) in enumerate(zip(axes.flat, PERIODS)):
-        mesh = ax.pcolormesh(
-            lh,
-            amplitude,
-            fold[:, :, band],
-            shading="nearest",
-            cmap="RdBu_r",
-            norm=LogNorm(vmin=0.25, vmax=4),
-            rasterized=True,
-        )
+        mesh = heatmap(ax, lh, amplitude, fold[:, :, band])
         ax.plot(
             LH_DEFAULT,
             AMPLITUDE_DEFAULT,
@@ -109,7 +94,7 @@ def scn_panel():
     # Increasing the minimum reduces amplitude, so reverse both the axis and the data.
     return plot_sweep(
         amplitude[::-1],
-        fold[::-1],
+        fold[:, ::-1],
         ticks=ticks,
         labels=[f"{t:g}×" for t in ticks],
         baseline=1,
@@ -121,8 +106,7 @@ def scn_panel():
 
 
 def sleep_panel():
-    """Plot the actual sleep multiplier on the horizontal axis."""
-    # A multiplier of 1 leaves the waking interval unchanged. A value of 2 doubles it.
+    """A multiplier of 2 doubles the interval between pulses during sleep."""
     multipliers, fold = sweep("sleep_sweep.csv", SLEEP_DEFAULT)
     ticks = np.linspace(1, 2, 11)
     return plot_sweep(

@@ -23,10 +23,11 @@ from rhythm_fft import PERIODS, SAMPLE_MINUTES, band_power, fft_power
 
 DATA = Path(__file__).resolve().parent / "data"
 LICINIO_MINUTES = np.arange(0, 24 * 60, 7)  # Observations start at 08:00.
+# Show the first day of each trace and use all three days for its spectrum.
 TRACE_DAYS = 3
-STRIDE = round(SAMPLE_MINUTES / 60 / STEP_H)
+FFT_STRIDE = round(SAMPLE_MINUTES / 60 / STEP_H)
 WARMUP_STEPS = round(WARMUP_H / STEP_H)
-DAY = slice(WARMUP_STEPS, WARMUP_STEPS + round(24 / STEP_H) + 1)
+FIRST_DAY = slice(WARMUP_STEPS, WARMUP_STEPS + round(24 / STEP_H) + 1)
 
 # Figures 2 and 4 share a 42-day analysis window and the same steepness grid.
 SWEEP_DAYS = 42
@@ -35,16 +36,6 @@ STEEPNESS = np.linspace(1, 5, 81).round(2)
 MINIMA = np.linspace(0, 50, 501)
 MULTIPLIERS = np.linspace(1, 2, 101)
 BANDS = [f"power_{period}h" for period in PERIODS]
-
-
-def save(name, header, rows):
-    with (DATA / name).open("w", newline="", encoding="utf-8") as file:
-        writer = csv.writer(file, lineterminator="\n")
-        writer.writerow(header)
-        writer.writerows(rows)
-
-
-# Experimental inputs for Figure 1
 
 
 def sample_trace(mask, left, top, x_start, x_end):
@@ -83,36 +74,36 @@ def digitize_e2():
 
 
 def digitize_licinio():
-    """Use the same eight-decimal precision for the CSV and Figure 1."""
+    """Read both observed hormones on the same seven-minute clock."""
     hours = LICINIO_MINUTES / 60
     return hours.round(8), digitize_e2().round(8), digitize_lh().round(8)
 
 
-# Model traces for Figures 1, 3 and 4
-
-
 def simulate_traces():
-    """Run each condition once. Only the E2 spectra need all three days."""
+    """Run three days for the E2 spectra and one day for the menopause traces."""
     baseline = simulate_endocrine(output_h=24 * TRACE_DAYS)
     added = [simulate_endocrine(output_h=24 * TRACE_DAYS, added_e2=dose) for dose in ADDED_E2_DOSES]
     comparison = simulate_endocrine(output_h=24, inhibition_exponent=MENOPAUSE_LH_EXPONENT)
     return baseline, added, comparison
 
 
+def rhythm_power(samples):
+    """Sum FFT power around each target period for one or more E2 traces."""
+    periods, power = fft_power(samples)
+    return band_power(periods, power)
+
+
 def trace_power(baseline, added, licinio):
     """Compare ovarian E2 with one observed day repeated at exact 24-hour boundaries."""
-    samples = [model["E2"][WARMUP_STEPS:-1:STRIDE] for model in [baseline, *added]]
+    samples = [model["E2"][WARMUP_STEPS:-1:FFT_STRIDE] for model in [baseline, *added]]
     hours, e2, _ = licinio
     sample_hours = np.arange(len(samples[0])) * SAMPLE_MINUTES / 60
     observed = np.interp(sample_hours % 24, np.append(hours, 24), np.append(e2, e2[0]))
-    return band_power(*fft_power([*samples, observed]))
-
-
-# Parameter sweeps for Figures 2 and 4
+    return rhythm_power([*samples, observed])
 
 
 def nighttime_excursions(e2):
-    """Measure peaks at 23:00–07:00 using the smaller of the two trough drops."""
+    """Measure each nighttime E2 peak above the higher of its two neighboring troughs."""
     # On a plateau the first point is the extremum. Endpoints have only one neighbor.
     middle = e2[1:-1]
     peaks = np.flatnonzero((middle > e2[:-2]) & (middle >= e2[2:])) + 1
@@ -132,7 +123,9 @@ def nighttime_excursions(e2):
     right = np.searchsorted(troughs, peaks)
     paired = (right > 0) & (right < len(troughs))
     peaks, right = peaks[paired], right[paired]
-    return e2[peaks] - np.maximum(e2[troughs[right - 1]], e2[troughs[right]])
+    left_trough = e2[troughs[right - 1]]
+    right_trough = e2[troughs[right]]
+    return e2[peaks] - np.maximum(left_trough, right_trough)
 
 
 def cell_statistics(amplitude, lh):
@@ -146,9 +139,9 @@ def cell_statistics(amplitude, lh):
     )
     e2 = e2[WARMUP_STEPS:]
 
-    # Only Figure 2A is downsampled. Both statistics use the same 42-day window.
-    samples = e2[:SWEEP_STEPS:STRIDE]
-    powers = band_power(*fft_power(samples))
+    # Figure 2 uses seven-minute samples. Figure 4 keeps every solver step.
+    samples = e2[:SWEEP_STEPS:FFT_STRIDE]
+    powers = rhythm_power(samples)
     median = np.median(nighttime_excursions(e2))
     if not np.isfinite(median) or median <= 0:
         raise ValueError(f"Invalid nighttime amplitude at {amplitude=}, {lh=}")
@@ -156,10 +149,11 @@ def cell_statistics(amplitude, lh):
 
 
 def sweep_power(parameter, value):
+    """Vary one SCN or sleep setting and keep the six power values."""
     samples = simulate_endocrine(
         for_fft=True, output_h=SWEEP_DAYS * 24, **{parameter: float(value)}
     )
-    return band_power(*fft_power(samples))
+    return rhythm_power(samples)
 
 
 def simulate_sweeps():
@@ -178,28 +172,33 @@ def simulate_sweeps():
     return scn, sleep, rows
 
 
-# Write the five trace and spectrum files and the three sweep files.
+def save(name, header, rows):
+    """Write a header followed by one row per time, period or parameter setting."""
+    with (DATA / name).open("w", newline="", encoding="utf-8") as file:
+        writer = csv.writer(file, lineterminator="\n")
+        writer.writerow(header)
+        writer.writerows(rows)
 
 
 def save_traces(licinio, baseline, added, comparison, power):
     """Keep the closing 08:00 point for line plots and add the fixed doses only to total E2."""
-    hours = baseline["time_h"][DAY] - WARMUP_H
+    hours = baseline["time_h"][FIRST_DAY] - WARMUP_H
     time = "time_h_from_0800"
     save("licinio_7min.csv", [time, "estradiol_pg_mL", "lh_IU_L"], zip(*licinio))
     save(
         "baseline.csv",
         [time, "ovarian_e2_pg_mL", "lh_IU_L", "GnRH", "N", "R"],
-        zip(hours, *(baseline[k][DAY] for k in ("E2", "LH", "GnRH", "N", "R"))),
+        zip(hours, *(baseline[k][FIRST_DAY] for k in ("E2", "LH", "GnRH", "N", "R"))),
     )
     save(
         "menopause.csv",
         [time, "ovarian_e2_pg_mL", "R"],
-        zip(hours, comparison["E2"][DAY], comparison["R"][DAY]),
+        zip(hours, comparison["E2"][FIRST_DAY], comparison["R"][FIRST_DAY]),
     )
     save(
         "added_e2.csv",
         [time, *(f"total_e2_plus_{dose}_pg_mL" for dose in ADDED_E2_DOSES)],
-        zip(hours, *(model["E2"][DAY] + dose for model, dose in zip(added, ADDED_E2_DOSES))),
+        zip(hours, *(model["E2"][FIRST_DAY] + dose for model, dose in zip(added, ADDED_E2_DOSES))),
     )
 
     save(
@@ -220,6 +219,7 @@ def save_sweeps(scn, sleep, rows):
 
 
 def preview_licinio(hours, e2, lh):
+    """Display the digitized data without running the model."""
     import matplotlib.pyplot as plt
 
     fig, axes = plt.subplots(2, 1, sharex=True, figsize=(10, 5), layout="constrained")
@@ -243,16 +243,16 @@ def main():
     )
     args = parser.parse_args()
 
-    # Check both source images before starting the long sweeps.
     licinio = digitize_licinio()
     if args.preview_licinio:
         preview_licinio(*licinio)
         return
 
-    # Complete the calculations before replacing any of the saved data.
+    # Finish every simulation before replacing any CSVs.
     baseline, added, comparison = simulate_traces()
     power = trace_power(baseline, added, licinio)
     sweeps = simulate_sweeps()
+
     save_traces(licinio, baseline, added, comparison, power)
     save_sweeps(*sweeps)
     print(f"Saved eight CSVs in {DATA}")

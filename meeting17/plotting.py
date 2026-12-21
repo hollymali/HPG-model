@@ -13,7 +13,7 @@ ACTIVITY_SHADE = "#edf1f5"
 
 
 def read_csv(name):
-    """Read the model and comparison columns by name."""
+    """Load a generated CSV so the figures can refer to columns by name."""
     return np.genfromtxt(
         HERE / "data" / name, delimiter=",", names=True, dtype=None, encoding="utf-8"
     )

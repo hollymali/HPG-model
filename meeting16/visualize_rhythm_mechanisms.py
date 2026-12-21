@@ -1,4 +1,8 @@
-"""Export four baseline views to PDF. Pass --interactive to explore other settings."""
+"""Explore the 2 h and 12 h E2 rhythms.
+
+The default PDF shows four views of the baseline. Use --interactive to compare
+sleep, SCN drive and pulse settings with or without fixed ovarian sensitivity.
+"""
 
 import argparse
 import itertools
@@ -15,7 +19,7 @@ from scipy.signal import lfilter
 import MODEL as model
 from rhythm_fft import SAMPLE_MINUTES, band_power, fft_power
 
-# Relative experiments follow the same baseline used by the rest of the HPG figures.
+# Each case changes one baseline setting.
 SCN_MIN = model.REFERENCE["scn_min"]
 AMPLITUDE_EXPONENT = model.REFERENCE["n_amplitude_exponent"]
 CASES = {
@@ -25,11 +29,13 @@ CASES = {
     "Constant SCN drive": {"constant_scn": True},
     "High GnRH steepness": {"n_amplitude_exponent": AMPLITUDE_EXPONENT * 2},
     "Low GnRH steepness": {"n_amplitude_exponent": AMPLITUDE_EXPONENT / 2},
-    # This experiment doubles the waking interval, independent of the baseline sleep setting.
+    # Double the interval during sleep relative to the waking interval.
     "Sleep 2.0×": {"sleep_multiplier": 2.0},
 }
 FIXED_R = 0.229  # Experimental clamp only. Baseline R evolves in MODEL.py.
 DAYS = 8
+PROFILE_STEP_MIN = 5
+POINTS_PER_DAY = 24 * 60 // PROFILE_STEP_MIN
 
 # Show 11:00–19:00 on the second retained day, then sleep through one hour after waking.
 START_CLOCK = int(model.START_CLOCK_H + model.WARMUP_H) % 24
@@ -42,13 +48,12 @@ BLUE, GREEN, RED = "#1c5885", "#087d71", "#a34e74"
 
 
 def replay_ovary(trace, params, window, step, fixed_r):
-    """Replay the recorded LH with constant R, without feeding the replay back into N."""
+    """Replay the same LH with R held constant. The replay does not feed back into N."""
     lh = trace["LH"]
     exponent = params["activation_exponent"]
     activation = lh**exponent / (params["activation_midpoint"] ** exponent + lh**exponent)
 
-    # Match mean secretion by weighting R by the LH activation at each step.
-    # If the entire simulation already held R fixed, keep that same value.
+    # Weight R by LH activation to preserve average secretion in the replay.
     if fixed_r is None:
         fixed_r = np.average(trace["R"][window], weights=activation[window])
     production = params["production_scale"] * activation * fixed_r
@@ -61,7 +66,7 @@ def replay_ovary(trace, params, window, step, fixed_r):
 
 def pulse_events(trace, params):
     """Return time, N and jump size immediately before each GnRH pulse."""
-    # An integer crossing of the phase marks a pulse in the following solver step.
+    # A pulse occurs when the phase crosses an integer.
     indices = np.flatnonzero(np.diff(np.floor(trace["phi"])))
     times = trace["time_h"][indices]
     n = trace["N"][indices]
@@ -73,7 +78,7 @@ def pulse_events(trace, params):
 
 def find_triplet(events, e2, step):
     """Find the clearest strong–weak–strong sequence in the daytime example."""
-    # Four pulse times bound three intervals. Find the E2 maximum inside each one.
+    # Each pair of consecutive pulses bounds one E2 peak.
     daytime = events[events[:, 0] <= DAY_END_H]
     triplets = []
     for i in range(len(daytime) - 3):
@@ -84,10 +89,11 @@ def find_triplet(events, e2, step):
         )
         height = e2[peaks]
         strengths = pulses[:3, 2]
-        dip = min(strengths[0], strengths[2]) - strengths[1]
+        outer_strength = min(strengths[0], strengths[2])
+        dip = outer_strength - strengths[1]
         # Require a 15% pulse dip, a 1 pg/mL E2 dip and outer peaks 1.8–2.3 h apart.
         if (
-            dip >= 0.15 * min(strengths[0], strengths[2])
+            dip >= 0.15 * outer_strength
             and min(height[0], height[2]) - height[1] >= 1
             and 1.8 <= (peaks[-1] - peaks[0]) * step <= 2.3
         ):
@@ -111,14 +117,14 @@ def run_case(settings):
     scn = trace["SCN"] / params["scn_max"]
     events = pulse_events(trace, params)
 
-    # One-minute points resolve the two examples. Profiles use 288 five-minute points per day.
+    # Use one-minute samples for pulse plots and five-minute samples for daily profiles.
     minute = round(1 / 60 / step)
     day = slice(round(DAY_START_H / step), round(DAY_END_H / step) + 1, minute)
     night = slice(round(NIGHT_START_H / step), round(NIGHT_END_H / step) + 1, minute)
-    five = slice(start, -1, round(5 / 60 / step))
+    profile_window = slice(start, -1, round(PROFILE_STEP_MIN / 60 / step))
 
     def daily_mean(values):
-        return values[five].reshape(DAYS, 288).mean(axis=0)
+        return values[profile_window].reshape(DAYS, POINTS_PER_DAY).mean(axis=0)
 
     # The power footer uses the same seven-minute samples and period bands as Figure 1.
     samples = e2[start : -1 : round(SAMPLE_MINUTES / 60 / step)]
@@ -139,11 +145,11 @@ def run_case(settings):
         "profile": daily_mean(e2),
         "lh_profile": daily_mean(lh),
         "r_profile": daily_mean(r),
-        "scn": scn[five][:288],
-        "fft_time": hour[five] - hour[start],
-        "fft_trace": e2[five],
-        "fft_lh": lh[five][:288],
-        "fft_replay": replay[five],
+        "scn": scn[profile_window][:POINTS_PER_DAY],
+        "fft_time": hour[profile_window] - hour[start],
+        "fft_trace": e2[profile_window],
+        "fft_lh": lh[profile_window][:POINTS_PER_DAY],
+        "fft_replay": replay[profile_window],
         "p2": p2,
         "p12": p12,
         "mean_e2": e2[window].mean(),
@@ -229,10 +235,33 @@ def draw_fft(axes, time, values, name, units, strongest):
         ax.grid(axis="y", alpha=0.22)
 
 
+def daytime_note(name):
+    """Explain what to look for in the selected daytime experiment."""
+    if name == "Constant SCN drive":
+        return (
+            "SCN drive is fixed at its\ndaily mean. Sleep timing\n"
+            "and E2 feedback are active.\nCompare with baseline pulses."
+        )
+    if "SCN" in name:
+        return (
+            "Changing SCN minimum shifts\nwaking drive. Compare the\n"
+            "pulse sizes and the E2 trace\nwith the baseline in gray."
+        )
+    if "steepness" in name:
+        return (
+            "Compare pulse sizes at\nnearby N values. Higher\n"
+            "steepness makes GnRH gain\nmore sensitive to N near 1."
+        )
+    return (
+        "A weak pulse between two\nstrong pulses can produce\n"
+        "a ~2 h E2 cycle.\n\nFlat R changes the ovarian\n"
+        "response. E2 still feeds\nback to GnRH."
+    )
+
+
 def show(results):
     """Build the controls once. Changing a selection only redraws existing results."""
     dynamic_baseline = results["Baseline", False]
-    baseline = dynamic_baseline
     fig = plt.figure(figsize=(14, 9.6), facecolor="#f7f9fb")
     manager = fig.canvas.manager
     if manager is not None:
@@ -274,14 +303,8 @@ def show(results):
             ax.spines[["top", "right"]].set_visible(False)
             ax.grid(axis="y", alpha=0.22)
 
-    def time_axis(ax, start_clock, offset, bounds):
-        ax.set_xlim(bounds)
-        ticks = np.arange(bounds[0], bounds[1] + 0.01, 1)
-        ax.set_xticks(ticks)
-        ax.set_xticklabels([f"{round(t + start_clock + offset) % 24:02d}:00" for t in ticks])
-        ax.set_xlabel("Model clock time")
-
     def powers(data, name):
+        """Use the dynamic baseline for every power ratio, even when R is fixed."""
         p2 = data["p2"] / dynamic_baseline["p2"]
         p12 = data["p12"] / dynamic_baseline["p12"]
         return f"{name}   •   2 h power {p2:.2f}×   •   12 h power {p12:.2f}×"
@@ -296,18 +319,19 @@ def show(results):
 
     def pulse_panel(data, name, overnight, fixed):
         """Compare daytime pulse sizes or overnight pulse intervals on the model clock."""
+        baseline = results["Baseline", fixed]
         start, end = (NIGHT_START_H, NIGHT_END_H) if overnight else (DAY_START_H, DAY_END_H)
         duration = end - start
         prefix = "overnight_" if overnight else ""
         hours = data[prefix + "time"] - start
         events = data["events"]
-        events = events[(events[:, 0] >= start) & (events[:, 0] <= start + duration)]
+        events = events[(events[:, 0] >= start) & (events[:, 0] <= end)]
         e2, lh_ax, pulse, control = axes
         plot_lh(
             lh_ax,
             hours,
             data[prefix + "lh"],
-            results["Baseline", False][prefix + "lh"],
+            dynamic_baseline[prefix + "lh"],
             name,
             fixed,
         )
@@ -335,7 +359,7 @@ def show(results):
         e2.legend(loc="upper right", frameon=False)
         if name != "Baseline":
             other = baseline["events"]
-            other = other[(other[:, 0] >= start) & (other[:, 0] <= start + duration)]
+            other = other[(other[:, 0] >= start) & (other[:, 0] <= end)]
             pulse.vlines(
                 other[:, 0] - start,
                 0,
@@ -386,32 +410,16 @@ def show(results):
                 pulse.set_ylim(top=max(pulse.get_ylim()[1], events[:, 2].max() * 1.16))
                 minutes = (peak_times[-1] - peak_times[0]) * 60
                 e2.set_title(f"Marked E2 peak to peak: {minutes:.0f} min", loc="left", fontsize=10)
-            if name == "Constant SCN drive":
-                message = (
-                    "SCN drive is fixed at its\ndaily mean. Sleep timing\n"
-                    "and E2 feedback are active.\nCompare with baseline pulses."
-                )
-            elif "SCN" in name:
-                message = (
-                    "Changing SCN minimum shifts\nwaking drive. Compare the\n"
-                    "pulse sizes and the E2 trace\nwith the baseline in gray."
-                )
-            elif "steepness" in name:
-                message = (
-                    "Compare pulse sizes at\nnearby N values. Higher\n"
-                    "steepness makes GnRH gain\nmore sensitive to N near 1."
-                )
-            else:
-                message = (
-                    "A weak pulse between two\nstrong pulses can produce\n"
-                    "a ~2 h E2 cycle.\n\nFlat R changes the ovarian\n"
-                    "response. E2 still feeds\nback to GnRH."
-                )
+            message = daytime_note(name)
+        ticks = np.arange(duration + 1)
+        start_clock = data["start_clock_h"] + start
+        clock_labels = [f"{round(start_clock + t) % 24:02d}:00" for t in ticks]
         for ax in axes:
-            time_axis(ax, data["start_clock_h"], start, (0, duration))
+            ax.set_xlim(0, duration)
+            ax.set_xticks(ticks, clock_labels)
         for ax in axes[:-1]:
-            ax.set_xlabel("")
             ax.tick_params(labelbottom=False)
+        axes[-1].set_xlabel("Model clock time")
         notes.set_text(message)
         footer.set_text(
             powers(data, name)
@@ -421,9 +429,10 @@ def show(results):
 
     def daily_panel(data, name, fixed):
         """Compare clock-time averages with the unsmoothed 12 h component."""
-        x = np.arange(288) / 12
+        baseline = results["Baseline", fixed]
+        x = np.arange(POINTS_PER_DAY) * PROFILE_STEP_MIN / 60
         e2, lh_ax, responsiveness, shape = axes
-        plot_lh(lh_ax, x, data["lh_profile"], results["Baseline", False]["lh_profile"], name, fixed)
+        plot_lh(lh_ax, x, data["lh_profile"], dynamic_baseline["lh_profile"], name, fixed)
         profile = data["profile"]
         dynamic = results[name, False]
         # Apply the same circular smoothing to the selected and baseline displays.
@@ -447,7 +456,7 @@ def show(results):
         e2.set_ylabel("Ovarian E2 (pg/mL)")
         responsiveness.plot(x, data["r_profile"], color=GREEN, lw=2, label="Ovarian R")
         if name != "Baseline" or fixed:
-            baseline_r = results["Baseline", False]["r_profile"]
+            baseline_r = dynamic_baseline["r_profile"]
             responsiveness.plot(
                 x, baseline_r, color=GREEN, lw=1.5, ls="-.", alpha=0.78, label="Baseline ovarian R"
             )
@@ -463,7 +472,7 @@ def show(results):
             shape.plot(x, base12, color="#879aa8", lw=1, label=f"Baseline | {base_amp:.2f} pg/mL")
         # Locate the four six-hour clock marks relative to the first retained sample.
         comparison_hours = np.sort((np.arange(0, 24, 6) - START_CLOCK) % 24)
-        indices = comparison_hours * 12
+        indices = comparison_hours * 60 // PROFILE_STEP_MIN
         for ax, values in ((e2, displayed_e2), (shape, full12)):
             ax.scatter(
                 comparison_hours,
@@ -515,13 +524,38 @@ def show(results):
                 "The top panel alone is smoothed for display."
             )
 
+    def fft_panel(data, name, fixed):
+        """Draw the two waves and the LH trace for the same condition."""
+        strongest, replay = fft_controls.get_status()
+        values = data["fft_replay"] if replay else data["fft_trace"]
+        source = "Same-LH R replay" if replay else "Ovarian E2"
+        draw_fft(axes[:3], data["fft_time"], values, source, "pg/mL", strongest)
+        axes[2].set_xlabel("")
+        axes[2].tick_params(labelbottom=False)
+        lh_ax = axes[3]
+        plot_lh(
+            lh_ax,
+            data["fft_time"][: len(data["fft_lh"])],
+            data["fft_lh"],
+            dynamic_baseline["fft_lh"],
+            name,
+            fixed,
+        )
+        lh_ax.set_xlim(axes[2].get_xlim())
+        lh_ax.set_xlabel("Hours since first sample")
+        notes.set_text("FFT uses all eight days.\nThe plot opens on day one.")
+        footer.set_text(
+            f"{name}   •   {'Fixed R' if fixed else 'Dynamic R'} model run. "
+            f"Positive shift = peak delayed from the first sample ({START_CLOCK:02d}:00).\n"
+            "Strongest nearby bins uses the ±10% period bands when available. "
+            "These waves represent individual bins."
+        )
+
     def redraw(_=None):
-        # Use the matching baseline for curves. Power ratios always use dynamic R.
-        nonlocal baseline
+        """Read the controls and redraw the selected view using saved runs."""
         clean()
         name = condition.value_selected
         (fixed,) = hold_r.get_status()
-        baseline = results["Baseline", fixed]
         data = results[name, fixed]
         selection = view.value_selected
         fft_selected = selection == labels[3]
@@ -529,30 +563,7 @@ def show(results):
         fft_controls.active = fft_selected
         notes.set_y(0.116 if fft_selected else 0.219)
         if fft_selected:
-            strongest, replay = fft_controls.get_status()
-            values = data["fft_replay"] if replay else data["fft_trace"]
-            source = "Same-LH R replay" if replay else "Ovarian E2"
-            draw_fft(axes[:3], data["fft_time"], values, source, "pg/mL", strongest)
-            axes[2].set_xlabel("")
-            axes[2].tick_params(labelbottom=False)
-            lh_ax = axes[3]
-            plot_lh(
-                lh_ax,
-                data["fft_time"][: len(data["fft_lh"])],
-                data["fft_lh"],
-                results["Baseline", False]["fft_lh"],
-                name,
-                fixed,
-            )
-            lh_ax.set_xlim(axes[2].get_xlim())
-            lh_ax.set_xlabel("Hours since first sample")
-            notes.set_text("FFT uses all eight days.\nThe plot opens on day one.")
-            footer.set_text(
-                f"{name}   •   {'Fixed R' if fixed else 'Dynamic R'} model run. "
-                f"Positive shift = peak delayed from the first sample ({START_CLOCK:02d}:00).\n"
-                "Strongest nearby bins uses the ±10% period bands when available. "
-                "These waves represent individual bins."
-            )
+            fft_panel(data, name, fixed)
         elif selection == labels[2]:
             daily_panel(data, name, fixed)
         else:
@@ -568,12 +579,11 @@ def show(results):
 
 
 def simulate_cases():
-    # Run each condition with dynamic and fixed ovarian sensitivity.
-    cases = {
-        (name, fixed): (settings | {"fixed_r": FIXED_R} if fixed else settings)
-        for name, settings in CASES.items()
-        for fixed in (False, True)
-    }
+    """Simulate each condition once with dynamic R and once with fixed R."""
+    cases = {}
+    for name, settings in CASES.items():
+        cases[name, False] = settings
+        cases[name, True] = settings | {"fixed_r": FIXED_R}
     print(f"Simulating {len(cases)} Meeting 16 runs…", flush=True)
     with ThreadPoolExecutor(max_workers=4) as pool:
         return dict(zip(cases, pool.map(run_case, cases.values())))

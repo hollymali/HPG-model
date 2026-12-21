@@ -17,63 +17,74 @@ from plotting import (
     read_csv,
 )
 
+SAMPLES_PER_DAY = 24 * 12  # Five-minute readings.
+
 
 def mouse_day(filename, start_day):
     """Read one 24-hour recording from 15:00, aligned to 08:00 on the model clock."""
     with (HERE / "data" / filename).open(encoding="utf-8-sig", newline="") as file:
         rows = csv.DictReader(file)
+        # The recording starts at 15:00 and continues into the next day.
         first = next(
             row
             for row in rows
             if int(row["days"]) == start_day and row["Timestamp"].endswith("15:00:00")
         )
-        values = [float(first["data"])] + [float(row["data"]) for row in islice(rows, 287)]
-    if len(values) != 288:
-        raise ValueError(f"Expected 288 five-minute samples from {filename}")
+        values = [float(first["data"])]
+        values.extend(float(row["data"]) for row in islice(rows, SAMPLES_PER_DAY - 1))
+    if len(values) != SAMPLES_PER_DAY:
+        raise ValueError(f"Expected a full day of five-minute samples from {filename}")
     return np.array(values)
 
 
 def main():
     model = read_csv("model_temperature.csv")
-    control = mouse_day("CTL_CIR12.csv", 2)
-    pregnant = mouse_day("PRE_CIR15.csv", 14)
     model = model[model["model_day"] == 6]
     x = model["time_h_from_0800"]
+
+    # These two fixed examples are independent of the group means in Figure 1.
+    control = mouse_day("CTL_CIR12.csv", 2)
+    pregnant = mouse_day("PRE_CIR15.csv", 14)
+
     ink, muted = "#152638", "#425669"
     title = {"loc": "left", "fontsize": 15, "weight": "bold", "pad": 39, "color": ink}
     fig, axes = plt.subplots(1, 3, sharey=True, figsize=(17, 5.4))
     fig.subplots_adjust(left=0.052, right=0.98, top=0.78, bottom=0.24, wspace=0.15)
+
     axes[2].set_title("Model comparison", **title)
-    for ax, name, color, column, observed, label in [
-        (
-            axes[0],
-            "Nonpregnant",
-            NONPREGNANT_COLOR,
-            "nonpregnant_c",
-            control,
-            "CIR12  ·  days 2–3",
-        ),
-        (
-            axes[1],
-            "Late pregnancy",
-            PREGNANT_COLOR,
-            "pregnant_c",
-            pregnant,
-            "CIR15  ·  days 14–15",
-        ),
-    ]:
+
+    def plot_pair(ax, name, prediction, observed, color, label):
+        """Show each model with its mouse trace and again in the overlay."""
         ax.set_title(name, **title)
-        ax.plot(x, model[column], color=color, lw=2.1, zorder=3, label="Model")
+        ax.plot(x, prediction, color=color, lw=2.1, zorder=3, label="Model")
         ax.plot(x, observed, color=IVY_COLOR, lw=1.05, label=label)
-        axes[2].plot(x, model[column], color=color, lw=2.1, label=name)
+        axes[2].plot(x, prediction, color=color, lw=2.1, label=name)
+
+    plot_pair(
+        axes[0],
+        "Nonpregnant",
+        model["nonpregnant_c"],
+        control,
+        NONPREGNANT_COLOR,
+        "CIR12  ·  days 2–3",
+    )
+    plot_pair(
+        axes[1],
+        "Late pregnancy",
+        model["pregnant_c"],
+        pregnant,
+        PREGNANT_COLOR,
+        "CIR15  ·  days 14–15",
+    )
 
     # All three panels share clock labels, activity shading and temperature limits.
     lower = min(35.55, min(control.min(), pregnant.min()) - 0.12)
+    ticks = range(0, 25, 4)
+    clock_labels = [f"{(START_CLOCK_H + h) % 24:02d}:00" for h in ticks]
     for ax in axes:
         for start, end, _ in thermal.ACTIVITY_BOUTS_ZT:
             ax.axvspan(start, end, color=ACTIVITY_SHADE, linewidth=0, zorder=-1)
-        ticks = range(0, 25, 4)
-        ax.set_xticks(ticks, [f"{(START_CLOCK_H + h) % 24:02d}:00" for h in ticks])
+        ax.set_xticks(ticks, clock_labels)
         ax.set(xlim=(0, 24), ylim=(lower, 39.85), yticks=range(int(np.ceil(lower)), 40))
         ax.set_axisbelow(True)
         ax.grid(axis="y", color="#d7e1e6", lw=0.8)

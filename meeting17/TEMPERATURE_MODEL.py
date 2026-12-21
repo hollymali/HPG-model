@@ -1,15 +1,17 @@
-"""Core-temperature model driven by the Meeting 16 HPG model."""
+"""Simulate mouse core temperature from E2, activity and heat loss.
+
+run() returns both conditions on the same clock after warmup.
+"""
 
 import numpy as np
 
 import MODEL as hpg_model
 
 OUTPUT_H = hpg_model.OUTPUT_H
-# The legacy ZT names measure elapsed hours from 08:00. Figures use clock time.
+# Activity times are hours since the start of the model day (08:00).
 ZT_ZERO_CLOCK_H = hpg_model.START_CLOCK_H
 
-
-# Thermal measurements and literature-informed scales.
+# Room temperature and initial body temperature.
 AMBIENT_TEMPERATURE_C = 22.0
 INITIAL_TEMPERATURE_C = 37.0
 
@@ -19,7 +21,7 @@ ZENGIN_SHORT_TERM_WT_OVX_FAT_MASS_G = 3.98
 ZENGIN_SHORT_TERM_WT_OVX_FAT_FRACTION = (
     ZENGIN_SHORT_TERM_WT_OVX_FAT_MASS_G / ZENGIN_SHORT_TERM_WT_OVX_BODY_MASS_G
 )
-# Formula from Abreu-Viera et al.
+# Use the fat fraction to estimate specific heat (Abreu-Viera et al.).
 MOUSE_SPECIFIC_HEAT_CAL_G_C = 0.9100 - 0.5231 * ZENGIN_SHORT_TERM_WT_OVX_FAT_FRACTION
 # Multiply by mass and convert calories to kilocalories.
 BODY_HEAT_CAPACITY_KCAL_C = (
@@ -41,17 +43,17 @@ E2_WHOLE_BODY_THERMOGENIC_FRACTION = 0.145
 E2_HEAT_HALF_PG_ML = 14.0
 E2_HEAT_HILL_COEFFICIENT = 5.0
 
-# Panel B fit for days 4–6. Added E2 is in pg/mL, activity is a fraction of baseline heat.
+# Pregnancy adds E2 (pg/mL) and reduces heat from activity throughout the run.
 PREGNANT_ADDED_E2 = 14.0
 PREGNANT_ACTIVITY_MULTIPLIER = 0.265
 
-# Activity remains a separate temperature-equivalent input.
+# Each activity interval gives a start hour, end hour and relative intensity.
 ACTIVITY_TEMPERATURE_DIFFERENCE_C = 1.9
 ACTIVITY_BOUTS_ZT = (
     (4.0, 9.0, 1.0),  # 12:00 to 17:00 on the model clock
 )
 
-# How many degrees C lost per hour per degree of temperature difference
+# Heat loss per hour for each degree above room temperature.
 THERMAL_RATE_CONSTANT_H = WHOLE_BODY_CONDUCTANCE_KCAL_H_C / BODY_HEAT_CAPACITY_KCAL_C
 # Convert basal and maximal E2 heat inputs to °C per hour.
 BASAL_TEMPERATURE_RATE_C_H = OVX_BACKGROUND_HEAT_KCAL_H / BODY_HEAT_CAPACITY_KCAL_C
@@ -59,10 +61,9 @@ E2_WHOLE_BODY_THERMOGENIC_GAIN_C_H = E2_WHOLE_BODY_THERMOGENIC_FRACTION * BASAL_
 
 
 def zeitgeber_hour(time_h):
-    """Return hours since 08:00 on the repeating model day."""
-
-    clock_offset_h = hpg_model.START_CLOCK_H - ZT_ZERO_CLOCK_H
-    return (time_h + clock_offset_h) % 24
+    """Wrap elapsed time onto the repeating 24-hour activity schedule."""
+    offset = hpg_model.START_CLOCK_H - ZT_ZERO_CLOCK_H
+    return (time_h + offset) % 24
 
 
 def e2_heat_hill(e2_pg_ml, half_saturation=None):
@@ -74,9 +75,9 @@ def e2_heat_hill(e2_pg_ml, half_saturation=None):
 
 
 def activity_drive(time_h):
-    """Return the editable piecewise-constant activity schedule."""
-
-    phase_h = np.round(zeitgeber_hour(time_h), 10)  # Stabilize minute boundaries across days
+    """Set activity to the scheduled intensity during each bout and zero otherwise."""
+    # Avoid rounding errors at the start and end of a bout.
+    phase_h = np.round(zeitgeber_hour(time_h), 10)
     activity = np.zeros_like(phase_h, dtype=float)
 
     for start_h, end_h, height in ACTIVITY_BOUTS_ZT:
@@ -94,12 +95,11 @@ def activity_drive(time_h):
 def temperature_rate(
     temperature_c, e2_pg_ml, activity, activity_multiplier=1.0, half_saturation=None
 ):
-    """Return the rate of core temperature change in degrees Celsius per hour."""
+    """Add basal, E2 and activity heat, then subtract heat loss (°C per hour)."""
     e2_heat = E2_WHOLE_BODY_THERMOGENIC_GAIN_C_H * e2_heat_hill(e2_pg_ml, half_saturation)
     activity_heat = (
         THERMAL_RATE_CONSTANT_H * activity_multiplier * ACTIVITY_TEMPERATURE_DIFFERENCE_C * activity
     )
-    # Only the difference between body and room temperature drives passive heat loss.
     heat_loss = THERMAL_RATE_CONSTANT_H * (temperature_c - AMBIENT_TEMPERATURE_C)
     return BASAL_TEMPERATURE_RATE_C_H + e2_heat + activity_heat - heat_loss
 
@@ -127,15 +127,17 @@ def run(
     added_e2=None,
     half_saturation=None,
 ):
-    """Return cycling and added-E2 temperature cases after warmup."""
+    """Run the nonpregnant and pregnant models and return both after warmup."""
     if added_e2 is None:
         added_e2 = PREGNANT_ADDED_E2
-    endocrine = hpg_model.simulate_endocrine(output_h=output_h)
-    time_h = endocrine["time_h"]
-    cycling_e2 = endocrine["E2"]
-    # Added E2 changes feedback, so pregnancy needs its own endocrine simulation.
+
+    # Added E2 changes hormone feedback, so each condition needs its own run.
+    cycling = hpg_model.simulate_endocrine(output_h=output_h)
     pregnant = hpg_model.simulate_endocrine(output_h=output_h, added_e2=added_e2)
-    # MODEL returns ovarian E2 alone. Heat production depends on total E2.
+    time_h = cycling["time_h"]
+
+    # The hormone model returns ovarian E2. Heat production depends on total E2.
+    cycling_e2 = cycling["E2"]
     pregnant_e2 = pregnant["E2"] + added_e2
     cycling_temperature = simulate_temperature(time_h, cycling_e2, half_saturation=half_saturation)
     pregnant_temperature = simulate_temperature(

@@ -1,4 +1,4 @@
-"""Figure 1. Compare temperature rhythm strength and pregnancy retention."""
+"""Figure 1. Compare temperature rhythm power before and during pregnancy."""
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -8,7 +8,7 @@ from plotting import HERE, IVY_COLOR, MODEL_BAR_COLOR, read_csv
 
 
 def bars(ax, periods, ivy, model, title, ylabel):
-    """Keep mice on the left and model predictions on the right at every period."""
+    """Show mouse and model percentages side by side at each period."""
     x = np.arange(len(periods))
     for shift, power, color, label in [
         (-0.18, ivy, IVY_COLOR, "Ivy’s mice"),
@@ -29,8 +29,6 @@ def bars(ax, periods, ivy, model, title, ylabel):
 def main():
     power = read_csv("rhythm_power.csv")
     periods = power["period_h"]
-    ivy_strength, model_strength = power["mouse_strength_pct"], power["model_strength_pct"]
-    ivy_retained, model_retained = power["mouse_retained_pct"], power["model_retained_pct"]
     fig, (top, bottom) = plt.subplots(2, 1, figsize=(12, 9.5))
     fig.subplots_adjust(left=0.105, right=0.97, top=0.80, bottom=0.13, hspace=0.48)
     fig.suptitle(
@@ -41,20 +39,25 @@ def main():
         fontsize=20,
         weight="bold",
     )
+
+    # Panel A uses a log scale to keep the weakest rhythms visible.
     bars(
         top,
         periods,
-        ivy_strength,
-        model_strength,
+        power["mouse_strength_pct"],
+        power["model_strength_pct"],
         "A    Nonpregnant power relative to 24 h",
         "Power relative to 24 h (log₂ scale)",
     )
-    # Each tick halves the reference power. This keeps the smallest bands visible.
     ticks = 100 / 2 ** np.arange(13)
     top.set_yscale("log", base=2)
     top.set_yticks(ticks, [f"{v:.3f}".rstrip("0").rstrip(".") + "%" for v in ticks])
     top.set_ylim(ticks[-1] / 2, 210)
     top.tick_params(axis="y", labelsize=8)
+
+    # Panel B shows the percentage of control power retained in pregnancy.
+    ivy_retained = power["mouse_retained_pct"]
+    model_retained = power["model_retained_pct"]
     bars(
         bottom,
         periods,
@@ -63,8 +66,8 @@ def main():
         "B    Power retained in late pregnancy",
         "Power retained",
     )
-    # Keep five equal intervals and leave room for the printed percentages.
-    step = 5 * max(1, np.ceil(max(max(model_retained), max(ivy_retained)) / 25))
+    largest = max(model_retained.max(), ivy_retained.max())
+    step = 5 * max(1, np.ceil(largest / 25))
     ticks = np.arange(6) * step
     bottom.set_yticks(ticks, [f"{v:g}%" for v in ticks])
     bottom.set_ylim(0, step * 5.5)
@@ -76,6 +79,8 @@ def main():
         frameon=False,
         fontsize=12,
     )
+
+    # Pull the heat and activity labels from the temperature model.
     fig.text(0.965, 0.892, "Model · Days 4–6 after warmup", ha="right", fontsize=11)
     fig.text(
         0.045,
