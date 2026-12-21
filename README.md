@@ -23,7 +23,7 @@ Run `python -B generate_data.py` to rebuild all ten hormone and temperature CSVs
 
 ### Hormones · Figures 1–4
 
-The generator digitizes the two Licinio images and runs the hormone simulations. The sweeps use joblib across all available CPU cores (`n_jobs=-1`).
+The generator digitizes both hormone traces from one Licinio image and runs the hormone simulations. The sweeps use joblib across all available CPU cores (`n_jobs=-1`).
 
 - `baseline.csv`, `added_e2.csv` and `menopause.csv` cover the first 24 hours after 96 hours of warmup. The interval is 1.5 seconds, from 08:00 to the next 08:00.
 - `licinio_7min.csv` contains the observed E2 and LH traces used in Figure 1. `fft_power.csv` contains the three-day E2 power comparisons. The FFT uses seven-minute samples and excludes the closing endpoint. [rhythm_fft.py](rhythm_fft.py) sums power within ±10% of each target period.
@@ -39,11 +39,9 @@ Figure 6 reads two fixed examples directly from [CIR12, days 2–3](data/CTL_CIR
 
 ## Reproduce the Licinio traces
 
-[generate_data.py](generate_data.py) builds [the Figure 1 CSV](data/licinio_7min.csv) from two images of Subject 2 in Licinio et al. (1998). Keep both images at their original resolution. The generator reads no previous CSV or model figure to obtain the observations.
+[generate_data.py](generate_data.py) reads both traces from [Subject 2 in Licinio et al. (1998)](data/Licinio_E2_LH.png). Keep the image at its original resolution of 441 × 799 pixels.
 
-- **LH** comes from the middle panel of [Licinio_E2_LH.png](data/Licinio_E2_LH.png), which also shows leptin and estradiol. The 08:00 ticks span columns 114–350. Rows 513 and 353 mark 0 and 7 IU/L.
-- **E2** comes from the [higher-resolution estradiol panel](data/licinio_e2_source.png). The 08:00 ticks span columns 287–1145. Rows 826 and 220 mark 0 and 60 pg/mL.
+- **LH** uses the median row of dark pixels in each column of the middle panel. One day spans columns 114–350. Rows 513 and 353 mark 0 and 7 IU/L.
+- **E2** uses a weighted mean row in each column of the bottom panel. Pixels darker than midgray receive more weight as they get darker. Rows 745.5 and 579 mark 0 and 60 pg/mL. The time calibration spans columns 114.25–351.25 to account for the slight tilt of the axis. We selected this alignment by comparing the trace with the earlier high-resolution digitization.
 
-For each panel the generator finds the median row of dark pixels in each column and interpolates the positions every seven minutes, starting at 08:00. The first clear column supplies the starting value where the vertical axis obscures the line.
-
-Figure 1 uses the 206 paired samples in panels A and B. Only E2 contributes to the three-day spectrum in panel C.
+The generator interpolates both curves every seven minutes starting at 08:00. Where the vertical axis obscures the line, it uses the first clear column. Figure 1 uses the [206 paired samples](data/licinio_7min.csv) in panels A and B. Only E2 contributes to the three-day spectrum in panel C.

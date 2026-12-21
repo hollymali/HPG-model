@@ -43,46 +43,44 @@ TEMP_WINDOW_H = 72
 TEMP_SAMPLES_PER_HOUR = 12  # One temperature every five minutes.
 
 
-def sample_trace(mask, left, top, x_start, x_end):
-    """Find the center of the plotted line in each column and sample it every 7 min."""
-    if not mask.any(axis=0).all():
-        raise ValueError("Missing trace pixels. Check the source image and crop.")
-    rows = [top + np.median(np.flatnonzero(column)) for column in mask.T]
-    columns = left + np.arange(mask.shape[1])
+def sample_trace(rows, left, x_start, x_end):
+    """Interpolate the line centers every seven minutes, starting at 08:00."""
+    columns = left + np.arange(len(rows))
     hours = LICINIO_MINUTES / 60
     sample_x = x_start + (x_end - x_start) * hours / 24
-    # At 08:00 the vertical axis obscures the line. Use the first clear column.
     return np.interp(sample_x, columns, rows)
 
 
-def digitize_lh():
-    """Read the LH curve from the middle panel of the Subject 2 image."""
-    image = imread(DATA / "Licinio_E2_LH.png")
-    if image.shape[:2] != (799, 441):
-        raise ValueError("LH calibration requires the original 441 × 799 image")
-    # Exclude the axes and the LH label.
-    panel = image[364:512, 115:351, 0]
-    rows = sample_trace(panel < 128 / 255, left=115, top=364, x_start=114, x_end=350)
-    # Rows 513 and 353 mark 0 and 7 IU/L.
+def digitize_lh(image):
+    """Read the middle panel, where rows 513 and 353 mark 0 and 7 IU/L."""
+    dark = image[364:512, 115:351] < 128 / 255
+    if not dark.any(axis=0).all():
+        raise ValueError("Missing LH trace pixels. Check the image and crop.")
+    centers = [364 + np.median(np.flatnonzero(column)) for column in dark.T]
+    rows = sample_trace(centers, left=115, x_start=114, x_end=350)
     return (513 - rows) * 7 / (513 - 353)
 
 
-def digitize_e2():
-    """Read the black estradiol curve from the Meeting 12 source image."""
-    image = imread(DATA / "licinio_e2_source.png")
-    if image.shape[:2] != (1024, 1226):
-        raise ValueError("E2 calibration requires the original 1226 × 1024 image")
-    # The grayscale source has identical red, green and blue channels.
-    panel = image[270:800, 291:1146, 0]
-    rows = sample_trace(panel < 128 / 255, left=291, top=270, x_start=287, x_end=1145)
-    # The zero and 60 pg/mL ticks are at rows 826 and 220.
-    return (826 - rows) * 60 / (826 - 220)
+def digitize_e2(image):
+    """Read the bottom panel, where rows 745.5 and 579 mark 0 and 60 pg/mL."""
+    panel = image[592:743, 116:353]
+    # Weight the center of each column toward the darkest part of the thin line.
+    weights = np.maximum(0.5 - panel, 0)
+    if not weights.any(axis=0).all():
+        raise ValueError("Missing E2 trace pixels. Check the image and crop.")
+    centers = np.arange(592, 743) @ weights / weights.sum(axis=0, dtype=float)
+    # The time ticks are 237 pixels apart. The vertical axis tilts slightly.
+    rows = sample_trace(centers, left=116, x_start=114.25, x_end=351.25)
+    return (745.5 - rows) * 60 / (745.5 - 579)
 
 
 def digitize_licinio():
-    """Read both observed hormones on the same seven-minute clock."""
+    """Read both hormones from the same Subject 2 image."""
+    image = imread(DATA / "Licinio_E2_LH.png")[:, :, 0]
+    if image.shape != (799, 441):
+        raise ValueError("Calibration requires the original 441 × 799 image")
     hours = LICINIO_MINUTES / 60
-    return hours.round(8), digitize_e2().round(8), digitize_lh().round(8)
+    return hours.round(8), digitize_e2(image).round(8), digitize_lh(image).round(8)
 
 
 def simulate_traces():
