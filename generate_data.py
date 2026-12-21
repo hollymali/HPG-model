@@ -1,4 +1,4 @@
-"""Generate all eight Meeting 16 CSVs from the two Licinio images and the HPG model."""
+"""Generate the eight hormone CSVs for Figures 1–4 from the two Licinio images and the HPG model."""
 
 import argparse
 import csv

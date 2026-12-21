@@ -1,10 +1,10 @@
-"""Figure 1. Compare temperature rhythm power before and during pregnancy."""
+"""Figure 5. Compare temperature rhythm power before and during pregnancy."""
 
 import matplotlib.pyplot as plt
 import numpy as np
 
 import TEMPERATURE_MODEL as thermal
-from plotting import HERE, IVY_COLOR, MODEL_BAR_COLOR, read_csv
+from plotting import HERE, IVY_COLOR, MODEL_BAR_COLOR, read_named_csv
 
 
 def bars(ax, periods, ivy, model, title, ylabel):
@@ -27,7 +27,7 @@ def bars(ax, periods, ivy, model, title, ylabel):
 
 
 def main():
-    power = read_csv("rhythm_power.csv")
+    power = read_named_csv("rhythm_power.csv")
     periods = power["period_h"]
     fig, (top, bottom) = plt.subplots(2, 1, figsize=(12, 9.5))
     fig.subplots_adjust(left=0.105, right=0.97, top=0.80, bottom=0.13, hspace=0.48)
@@ -99,7 +99,7 @@ def main():
         "Mouse data from Cortes, Xiong et al., Table S1 (7 mice per group).",
         fontsize=10,
     )
-    fig.savefig(HERE / "fit_c_baseline_retention.pdf", dpi=180)
+    fig.savefig(HERE / "figure5.pdf", dpi=180)
     plt.close(fig)
 
 

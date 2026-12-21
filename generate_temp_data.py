@@ -1,4 +1,4 @@
-"""Save the temperature traces for Figure 2 and power percentages for Figure 1."""
+"""Save the temperature traces for Figure 6 and power percentages for Figure 5."""
 
 import csv
 from pathlib import Path

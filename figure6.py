@@ -1,4 +1,4 @@
-"""Figure 2. Compare fixed mouse recordings with the two model day 6 traces."""
+"""Figure 6. Compare fixed mouse recordings with the two model day 6 traces."""
 
 import csv
 from itertools import islice
@@ -14,7 +14,7 @@ from plotting import (
     IVY_COLOR,
     NONPREGNANT_COLOR,
     PREGNANT_COLOR,
-    read_csv,
+    read_named_csv,
 )
 
 SAMPLES_PER_DAY = 24 * 12  # Five-minute readings.
@@ -38,11 +38,11 @@ def mouse_day(filename, start_day):
 
 
 def main():
-    model = read_csv("model_temperature.csv")
+    model = read_named_csv("model_temperature.csv")
     model = model[model["model_day"] == 6]
     x = model["time_h_from_0800"]
 
-    # These two fixed examples are independent of the group means in Figure 1.
+    # These two fixed examples are independent of the group means in Figure 5.
     control = mouse_day("CTL_CIR12.csv", 2)
     pregnant = mouse_day("PRE_CIR15.csv", 14)
 
@@ -113,7 +113,7 @@ def main():
         fontsize=10.5,
         color=muted,
     )
-    fig.savefig(HERE / "temperature_trace.pdf", dpi=180)
+    fig.savefig(HERE / "figure6.pdf", dpi=180)
     plt.close(fig)
 
 

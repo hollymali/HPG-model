@@ -1,4 +1,4 @@
-"""Read saved figure data and share plot styling across Figures 1–4."""
+"""Read saved figure data and share plot styling across Figures 1–6."""
 
 from pathlib import Path
 
@@ -14,10 +14,21 @@ AMPLITUDE_DEFAULT = REFERENCE["n_amplitude_exponent"]
 E2_COLOR = "#2166a0"
 COLOR_TICKS = (0.25, 0.5, 1, 2, 4)
 
+IVY_COLOR = "#828282"
+MODEL_BAR_COLOR = "#2775ce"
+NONPREGNANT_COLOR = "#118943"
+PREGNANT_COLOR = "#e23c88"
+ACTIVITY_SHADE = "#edf1f5"
+
 
 def read_csv(name):
     """Return numeric columns in header order."""
     return np.loadtxt(DATA / name, delimiter=",", skiprows=1, unpack=True)
+
+
+def read_named_csv(name):
+    """Load a generated CSV so the figures can refer to columns by name."""
+    return np.genfromtxt(DATA / name, delimiter=",", names=True, dtype=None, encoding="utf-8")
 
 
 def steepness_grid():

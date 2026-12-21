@@ -1,6 +1,0 @@
-# Tested together with Python 3.12 for Meetings 16 and 17.
-numpy==2.5.4
-matplotlib==3.11.2
-pillow==13.0.0
-scipy==1.18.1
-pypdf==7.4.2
