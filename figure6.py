@@ -6,13 +6,13 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 import TEMPERATURE_MODEL as thermal
-from MODEL import START_CLOCK_H
 from plotting import (
     ACTIVITY_SHADE,
     HERE,
     IVY_COLOR,
     NONPREGNANT_COLOR,
     PREGNANT_COLOR,
+    clock_axis,
     read_named_csv,
 )
 
@@ -57,7 +57,7 @@ def main():
     ink, muted = "#152638", "#425669"
     title = {"loc": "left", "fontsize": 15, "weight": "bold", "pad": 39, "color": ink}
     fig, axes = plt.subplots(1, 3, sharey=True, figsize=(17, 5.4))
-    fig.subplots_adjust(left=0.052, right=0.98, top=0.78, bottom=0.24, wspace=0.15)
+    fig.subplots_adjust(left=0.052, right=0.98, top=0.78, bottom=0.18, wspace=0.15)
 
     axes[2].set_title("Model comparison", **title)
 
@@ -91,14 +91,12 @@ def main():
 
     # All three panels share clock labels, activity shading and temperature limits.
     lower = min(35.55, min(control.min(), pregnant.min()) - 0.12)
-    ticks = range(0, 25, 4)
-    # Convert elapsed hours to clock labels. At 16 hours, 08:00 wraps to midnight.
-    clock_labels = [f"{(START_CLOCK_H + h) % 24:02d}:00" for h in ticks]
     for ax in axes:
+        # Use the human clock for both nighttime (23:00–07:00) and activity (12:00–17:00).
+        clock_axis(ax)
         for start, end, _ in thermal.ACTIVITY_BOUTS_ZT:
             ax.axvspan(start, end, color=ACTIVITY_SHADE, linewidth=0, zorder=-1)
-        ax.set_xticks(ticks, clock_labels)
-        ax.set(xlim=(0, 24), ylim=(lower, 39.85), yticks=range(int(np.ceil(lower)), 40))
+        ax.set(ylim=(lower, 39.85), yticks=range(int(np.ceil(lower)), 40))
         ax.set_axisbelow(True)
         ax.grid(axis="y", color="#d7e1e6", lw=0.8)
         ax.spines[["top", "right", "left"]].set_visible(False)
@@ -117,15 +115,7 @@ def main():
             handletextpad=0.6,
         )
     axes[0].set_ylabel("Core temperature (°C)", color=muted, labelpad=10, fontsize=11)
-    fig.supxlabel("Model clock time on day 6", x=0.518, y=0.112, color=muted, fontsize=12)
-    fig.text(
-        0.518,
-        0.038,
-        "Mouse recordings shifted 7 h earlier.  Shading marks model activity from 12:00 to 17:00.",
-        ha="center",
-        fontsize=10.5,
-        color=muted,
-    )
+    fig.supxlabel("Clock time", x=0.518, y=0.035, color=muted, fontsize=12)
     fig.savefig(HERE / "figure6.pdf", dpi=180)
     plt.close(fig)
 

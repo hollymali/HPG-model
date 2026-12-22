@@ -3,19 +3,18 @@
 import matplotlib.pyplot as plt
 import numpy as np
 
-import TEMPERATURE_MODEL as thermal
 from plotting import HERE, IVY_COLOR, MODEL_BAR_COLOR, read_named_csv
 
 
-def bars(ax, periods, ivy, model, title, ylabel):
+def bars(ax, periods, model, mice, title, ylabel):
     """Show mouse and model percentages side by side at each period."""
     # Give each rhythm an equally spaced horizontal position (0, 1, 2, ...).
     x = np.arange(len(periods))
     # Each tuple holds the shift, full percentage array, color and label for one dataset.
-    # Shift the mouse bars left and the model bars right of each rhythm position.
+    # Put the model on the left of each pair, as in Figure 1.
     for shift, power, color, label in [
-        (-0.18, ivy, IVY_COLOR, "Ivy’s mice"),
-        (0.18, model, MODEL_BAR_COLOR, "Model"),
+        (-0.18, model, MODEL_BAR_COLOR, "Model"),
+        (0.18, mice, IVY_COLOR, "Cortes et al."),
     ]:
         # One call pairs all shifted x-positions with their percentages to create the bars.
         # group stores the graphical bars, not their numeric percentage values.
@@ -37,7 +36,7 @@ def main():
     power = read_named_csv("rhythm_power.csv")
     periods = power["period_h"]
     fig, (top, bottom) = plt.subplots(2, 1, figsize=(12, 9.5))
-    fig.subplots_adjust(left=0.105, right=0.97, top=0.80, bottom=0.13, hspace=0.48)
+    fig.subplots_adjust(left=0.105, right=0.97, top=0.80, bottom=0.06, hspace=0.42)
     fig.suptitle(
         "Core temperature rhythms before and during pregnancy",
         x=0.045,
@@ -47,32 +46,24 @@ def main():
         weight="bold",
     )
 
-    # Panel A uses a log scale to keep the weakest rhythms visible.
+    # Panel A uses a linear scale with the 24-hour rhythm set to 100%.
     bars(
         top,
         periods,
-        power["mouse_strength_pct"],
         power["model_strength_pct"],
+        power["mouse_strength_pct"],
         "A    Nonpregnant power relative to 24 h",
-        "Power relative to 24 h (log₂ scale)",
+        "Power relative to 24 h",
     )
-    # Start at 100% and halve each successive tick on the base-2 logarithmic axis.
-    ticks = 100 / 2 ** np.arange(13)
-    top.set_yscale("log", base=2)
-    # Tick positions are actual percentage values; the labels only add formatting.
-    top.set_yticks(ticks, [f"{v:.3f}".rstrip("0").rstrip(".") + "%" for v in ticks])
-    # Extend below the smallest tick by one halving and leave room above the 100% bars.
-    top.set_ylim(ticks[-1] / 2, 210)
-    top.tick_params(axis="y", labelsize=8)
+    top.set_yticks([50, 100], ["50%", "100%"])
+    top.set_ylim(0, 112)  # Leave space for labels above the 100% bars.
 
     # Panel B shows the percentage of control power retained in pregnancy.
-    ivy_retained = power["mouse_retained_pct"]
-    model_retained = power["model_retained_pct"]
     bars(
         bottom,
         periods,
-        ivy_retained,
-        model_retained,
+        power["model_retained_pct"],
+        power["mouse_retained_pct"],
         "B    Power retained in late pregnancy",
         "Power retained",
     )
@@ -91,26 +82,6 @@ def main():
         fontsize=12,
     )
 
-    # Pull the heat and activity labels from the temperature model.
-    # Unlike axis ticks, fig.text positions are fractions of the entire figure's width and height.
-    fig.text(0.965, 0.892, "Model · Days 4–6 after warmup", ha="right", fontsize=11)
-    fig.text(
-        0.045,
-        0.066,
-        f"Ambient temperature {thermal.AMBIENT_TEMPERATURE_C:g} °C    ·    "
-        f"Basal heat {thermal.OVX_BACKGROUND_HEAT_KCAL_H:g} kcal/h    ·    "
-        f"Maximum E₂ heat {thermal.E2_WHOLE_BODY_THERMOGENIC_FRACTION:.1%} of basal heat    ·    "
-        f"E₂ half-saturation {thermal.E2_HEAT_HALF_PG_ML:g} pg/mL",
-        fontsize=10,
-    )
-    fig.text(
-        0.045,
-        0.038,
-        f"Pregnancy adds {thermal.PREGNANT_ADDED_E2:g} pg/mL E₂ and retains "
-        f"{thermal.PREGNANT_ACTIVITY_MULTIPLIER:.1%} of activity heat.  "
-        "Mouse data from Cortes, Xiong et al., Table S1 (7 mice per group).",
-        fontsize=10,
-    )
     # Save the completed figure in the script's directory, then release it from memory.
     fig.savefig(HERE / "figure5.pdf", dpi=180)
     plt.close(fig)
