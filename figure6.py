@@ -1,7 +1,6 @@
 """Figure 6. Compare fixed mouse recordings with the two model day 6 traces."""
 
 import csv
-from itertools import islice
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -22,16 +21,22 @@ SAMPLES_PER_DAY = 24 * 12  # Five-minute readings.
 
 def mouse_day(filename, start_day):
     """Read one 24-hour recording from 15:00, aligned to 08:00 on the model clock."""
+    values = []
     with (HERE / "data" / filename).open(encoding="utf-8-sig", newline="") as file:
         rows = csv.DictReader(file)
-        # The recording starts at 15:00 and continues into the next day.
-        first = next(
-            row
-            for row in rows
-            if int(row["days"]) == start_day and row["Timestamp"].endswith("15:00:00")
-        )
-        values = [float(first["data"])]
-        values.extend(float(row["data"]) for row in islice(rows, SAMPLES_PER_DAY - 1))
+
+        # Find the first reading at 15:00 on the requested day.
+        for row in rows:
+            if int(row["days"]) == start_day and row["Timestamp"].endswith("15:00:00"):
+                values.append(float(row["data"]))
+                break
+
+        # Continue from the next reading until we have a full day.
+        for row in rows:
+            values.append(float(row["data"]))
+            if len(values) == SAMPLES_PER_DAY:
+                break
+
     if len(values) != SAMPLES_PER_DAY:
         raise ValueError(f"Expected a full day of five-minute samples from {filename}")
     return np.array(values)
