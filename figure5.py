@@ -66,11 +66,9 @@ def main():
         "B    Power retained in late pregnancy",
         "Power retained",
     )
-    largest = max(model_retained.max(), ivy_retained.max())
-    step = 5 * max(1, np.ceil(largest / 25))
-    ticks = np.arange(6) * step
+    ticks = np.arange(0, 26, 5)
     bottom.set_yticks(ticks, [f"{v:g}%" for v in ticks])
-    bottom.set_ylim(0, step * 5.5)
+    bottom.set_ylim(0, 27.5)
     fig.legend(
         *top.get_legend_handles_labels(),
         loc="upper left",
