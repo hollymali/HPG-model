@@ -15,37 +15,44 @@ ZT_ZERO_CLOCK_H = hpg_model.START_CLOCK_H
 AMBIENT_TEMPERATURE_C = 22.0
 INITIAL_TEMPERATURE_C = 37.0
 
+# Use cal throughout so two-decimal rounding preserves small heat terms.
+# Round each derived parameter once, before integration.
 # Body and fat mass come from the same study as the resting heat estimate.
 ZENGIN_SHORT_TERM_WT_OVX_BODY_MASS_G = 22.36
 ZENGIN_SHORT_TERM_WT_OVX_FAT_MASS_G = 3.98
-ZENGIN_SHORT_TERM_WT_OVX_FAT_FRACTION = (
-    ZENGIN_SHORT_TERM_WT_OVX_FAT_MASS_G / ZENGIN_SHORT_TERM_WT_OVX_BODY_MASS_G
+ZENGIN_SHORT_TERM_WT_OVX_FAT_FRACTION = round(
+    ZENGIN_SHORT_TERM_WT_OVX_FAT_MASS_G / ZENGIN_SHORT_TERM_WT_OVX_BODY_MASS_G, 2
 )
-# Use the fat fraction to estimate specific heat (Abreu-Viera et al.).
-MOUSE_SPECIFIC_HEAT_CAL_G_C = 0.9100 - 0.5231 * ZENGIN_SHORT_TERM_WT_OVX_FAT_FRACTION
-# Multiply by mass and convert calories to kilocalories.
-BODY_HEAT_CAPACITY_KCAL_C = (
-    MOUSE_SPECIFIC_HEAT_CAL_G_C * ZENGIN_SHORT_TERM_WT_OVX_BODY_MASS_G / 1000.0
+# Use the fat fraction to estimate specific heat (Abreu-Vieira et al.).
+MOUSE_SPECIFIC_HEAT_CAL_G_C = round(
+    0.91 - 0.52 * ZENGIN_SHORT_TERM_WT_OVX_FAT_FRACTION, 2
+)
+# Multiply by mass to get whole-body heat capacity in cal/°C.
+BODY_HEAT_CAPACITY_CAL_C = round(
+    MOUSE_SPECIFIC_HEAT_CAL_G_C * ZENGIN_SHORT_TERM_WT_OVX_BODY_MASS_G, 2
 )
 
-# Calibrated near the digitized OVX resting heat (~0.32 kcal/h, Zengin et al., Fig. 5A).
-OVX_BACKGROUND_HEAT_KCAL_H = 0.31
+# Calibrated near the digitized OVX resting heat (~320 cal/h, Zengin et al., Fig. 5A).
+OVX_BACKGROUND_HEAT_CAL_H = 310.00
 
 ABREU_VIEIRA_REFERENCE_BODY_MASS_G = 26.97
-ABREU_VIEIRA_REFERENCE_CONDUCTANCE_KCAL_H_C = 0.0255
-# Conductance from Abreu-Viera et al. scaled to mass from Zengin et al.
-WHOLE_BODY_CONDUCTANCE_KCAL_H_C = ABREU_VIEIRA_REFERENCE_CONDUCTANCE_KCAL_H_C * (
-    ZENGIN_SHORT_TERM_WT_OVX_BODY_MASS_G / ABREU_VIEIRA_REFERENCE_BODY_MASS_G
-) ** (2.0 / 3.0)
+ABREU_VIEIRA_REFERENCE_CONDUCTANCE_CAL_H_C = 25.50
+# Conductance from Abreu-Vieira et al. scaled to mass from Zengin et al.
+WHOLE_BODY_CONDUCTANCE_CAL_H_C = round(
+    ABREU_VIEIRA_REFERENCE_CONDUCTANCE_CAL_H_C * (
+        ZENGIN_SHORT_TERM_WT_OVX_BODY_MASS_G / ABREU_VIEIRA_REFERENCE_BODY_MASS_G
+    ) ** (2.0 / 3.0),
+    2,
+)
 
 # Model ceiling relative to basal heat, informed by the Camporez et al. group comparison.
-E2_WHOLE_BODY_THERMOGENIC_FRACTION = 0.145
+E2_WHOLE_BODY_THERMOGENIC_FRACTION = 0.15
 E2_HEAT_HALF_PG_ML = 14.0
 E2_HEAT_HILL_COEFFICIENT = 5.0
 
 # Pregnancy adds E2 (pg/mL) and reduces heat from activity throughout the run.
 PREGNANT_ADDED_E2 = 14.0
-PREGNANT_ACTIVITY_MULTIPLIER = 0.265
+PREGNANT_ACTIVITY_MULTIPLIER = 0.27
 
 # Each activity interval gives a start hour, end hour and relative intensity.
 ACTIVITY_TEMPERATURE_DIFFERENCE_C = 1.9
@@ -54,10 +61,16 @@ ACTIVITY_BOUTS_ZT = (
 )
 
 # Heat loss per hour for each degree above room temperature.
-THERMAL_RATE_CONSTANT_H = WHOLE_BODY_CONDUCTANCE_KCAL_H_C / BODY_HEAT_CAPACITY_KCAL_C
+THERMAL_RATE_CONSTANT_H = round(
+    WHOLE_BODY_CONDUCTANCE_CAL_H_C / BODY_HEAT_CAPACITY_CAL_C, 2
+)
 # Convert basal and maximal E2 heat inputs to °C per hour.
-BASAL_TEMPERATURE_RATE_C_H = OVX_BACKGROUND_HEAT_KCAL_H / BODY_HEAT_CAPACITY_KCAL_C
-E2_WHOLE_BODY_THERMOGENIC_GAIN_C_H = E2_WHOLE_BODY_THERMOGENIC_FRACTION * BASAL_TEMPERATURE_RATE_C_H
+BASAL_TEMPERATURE_RATE_C_H = round(
+    OVX_BACKGROUND_HEAT_CAL_H / BODY_HEAT_CAPACITY_CAL_C, 2
+)
+E2_WHOLE_BODY_THERMOGENIC_GAIN_C_H = round(
+    E2_WHOLE_BODY_THERMOGENIC_FRACTION * OVX_BACKGROUND_HEAT_CAL_H / BODY_HEAT_CAPACITY_CAL_C, 2
+)
 
 
 def zeitgeber_hour(time_h):
