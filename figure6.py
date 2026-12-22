@@ -25,13 +25,15 @@ def mouse_day(filename, start_day):
     with (HERE / "data" / filename).open(encoding="utf-8-sig", newline="") as file:
         rows = csv.DictReader(file)
 
-        # Find the first reading at 15:00 on the requested day.
+        # Start at 15:00, seven hours after the model's 08:00 start.
+        # Keep only the temperature so values[0] is the 15:00 reading.
         for row in rows:
             if int(row["days"]) == start_day and row["Timestamp"].endswith("15:00:00"):
                 values.append(float(row["data"]))
                 break
 
-        # Continue from the next reading until we have a full day.
+        # The same CSV reader resumes at 15:05. Collect the remaining 287
+        # five-minute readings through 14:55 the next day.
         for row in rows:
             values.append(float(row["data"]))
             if len(values) == SAMPLES_PER_DAY:
@@ -45,6 +47,7 @@ def mouse_day(filename, start_day):
 def main():
     model = read_named_csv("model_temperature.csv")
     model = model[model["model_day"] == 6]
+    # Both traces use hours since 08:00 on model day 6, in five-minute steps.
     x = model["time_h_from_0800"]
 
     # These two fixed examples are independent of the group means in Figure 5.
@@ -62,7 +65,11 @@ def main():
         """Show each model with its mouse trace and again in the overlay."""
         ax.set_title(name, **title)
         ax.plot(x, prediction, color=color, lw=2.1, zorder=3, label="Model")
+        # Pair each mouse temperature with the model time at the same index.
+        # This displays 15:00 at 08:00 and 15:05 at 08:05, shifting the trace
+        # seven hours earlier without changing the original timestamps.
         ax.plot(x, observed, color=IVY_COLOR, lw=1.05, label=label)
+        # Each call adds one model trace to the comparison panel.
         axes[2].plot(x, prediction, color=color, lw=2.1, label=name)
 
     plot_pair(
@@ -85,6 +92,7 @@ def main():
     # All three panels share clock labels, activity shading and temperature limits.
     lower = min(35.55, min(control.min(), pregnant.min()) - 0.12)
     ticks = range(0, 25, 4)
+    # Convert elapsed hours to clock labels. At 16 hours, 08:00 wraps to midnight.
     clock_labels = [f"{(START_CLOCK_H + h) % 24:02d}:00" for h in ticks]
     for ax in axes:
         for start, end, _ in thermal.ACTIVITY_BOUTS_ZT:
