@@ -26,9 +26,9 @@ ZENGIN_SHORT_TERM_WT_OVX_FAT_FRACTION = (
 MOUSE_SPECIFIC_HEAT_CAL_G_C = (
     0.91 - 0.5231 * ZENGIN_SHORT_TERM_WT_OVX_FAT_FRACTION
 )
-# Multiply specific heat by body mass to get heat capacity in cal/°C.
-BODY_HEAT_CAPACITY_CAL_C = round(
-    MOUSE_SPECIFIC_HEAT_CAL_G_C * ZENGIN_SHORT_TERM_WT_OVX_BODY_MASS_G, 2
+# Specific heat (cal/g/°C) × mass (g) ÷ 1,000 cal/kcal gives kcal/°C.
+BODY_HEAT_CAPACITY_KCAL_C = round(
+    MOUSE_SPECIFIC_HEAT_CAL_G_C * ZENGIN_SHORT_TERM_WT_OVX_BODY_MASS_G / 1000, 5
 )
 
 # Calibrated near the digitized OVX resting heat (~0.32 kcal/h, Zengin et al., Fig. 5A).
@@ -58,9 +58,6 @@ ACTIVITY_TEMPERATURE_DIFFERENCE_C = 1.9
 ACTIVITY_BOUTS_ZT = (
     (4.0, 9.0, 1.0),  # 12:00 to 17:00 on the model clock
 )
-
-# Convert once so heat inputs and conductance use the same energy unit as capacity.
-BODY_HEAT_CAPACITY_KCAL_C = BODY_HEAT_CAPACITY_CAL_C / 1000
 
 # Heat loss per hour for each degree above room temperature.
 THERMAL_RATE_CONSTANT_H = (
