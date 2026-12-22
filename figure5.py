@@ -98,7 +98,7 @@ def main():
         0.045,
         0.066,
         f"Ambient temperature {thermal.AMBIENT_TEMPERATURE_C:g} °C    ·    "
-        f"Basal heat {thermal.OVX_BACKGROUND_HEAT_CAL_H:g} cal/h    ·    "
+        f"Basal heat {thermal.OVX_BACKGROUND_HEAT_KCAL_H:g} kcal/h    ·    "
         f"Maximum E₂ heat {thermal.E2_WHOLE_BODY_THERMOGENIC_FRACTION:.1%} of basal heat    ·    "
         f"E₂ half-saturation {thermal.E2_HEAT_HALF_PG_ML:g} pg/mL",
         fontsize=10,
