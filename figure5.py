@@ -53,7 +53,7 @@ def main():
         power["model_strength_pct"],
         power["mouse_strength_pct"],
         "Nonpregnant Power Relative to 24 h",
-        "Power relative to 24 h",
+        "Power Relative to 24 h",
     )
     top.set_yticks([50, 100], ["50%", "100%"])
     top.set_ylim(0, 112)  # Leave space for labels above the 100% bars.
@@ -65,7 +65,7 @@ def main():
         power["model_retained_pct"],
         power["mouse_retained_pct"],
         "Power Retained in Late Pregnancy",
-        "Power retained",
+        "Power Retained",
     )
     # Use fixed 5-percentage-point intervals from 0% through 30%.
     ticks = np.arange(0, 31, 5)
