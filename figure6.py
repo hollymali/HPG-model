@@ -59,7 +59,7 @@ def main():
     fig, axes = plt.subplots(1, 3, sharey=True, figsize=(17, 5.4))
     fig.subplots_adjust(left=0.052, right=0.98, top=0.78, bottom=0.18, wspace=0.15)
 
-    axes[2].set_title("Model comparison", **title)
+    axes[2].set_title("Model Comparison", **title)
 
     def plot_pair(ax, name, prediction, observed, color, label):
         """Show each model with its mouse trace and again in the overlay."""
@@ -82,7 +82,7 @@ def main():
     )
     plot_pair(
         axes[1],
-        "Late pregnancy",
+        "Late Pregnancy",
         model["pregnant_c"],
         pregnant,
         PREGNANT_COLOR,
