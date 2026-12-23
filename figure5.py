@@ -52,7 +52,7 @@ def main():
         periods,
         power["model_strength_pct"],
         power["mouse_strength_pct"],
-        "A    Nonpregnant power relative to 24 h",
+        "A) Nonpregnant Power Relative to 24 h",
         "Power relative to 24 h",
     )
     top.set_yticks([50, 100], ["50%", "100%"])
@@ -64,7 +64,7 @@ def main():
         periods,
         power["model_retained_pct"],
         power["mouse_retained_pct"],
-        "B    Power retained in late pregnancy",
+        "B) Power Retained in Late Pregnancy",
         "Power retained",
     )
     # Use fixed 5-percentage-point intervals from 0% through 30%.
