@@ -38,7 +38,7 @@ def main():
     fig, (top, bottom) = plt.subplots(2, 1, figsize=(12, 9.5))
     fig.subplots_adjust(left=0.105, right=0.97, top=0.80, bottom=0.06, hspace=0.42)
     fig.suptitle(
-        "Core temperature rhythms before and during pregnancy",
+        "Core Temperature Rhythms Before and During Pregnancy",
         x=0.045,
         y=0.965,
         ha="left",
