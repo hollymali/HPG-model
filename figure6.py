@@ -114,8 +114,8 @@ def main():
             handlelength=1.9,
             handletextpad=0.6,
         )
-    axes[0].set_ylabel("Core temperature (°C)", color=muted, labelpad=10, fontsize=11)
-    fig.supxlabel("Clock time", x=0.518, y=0.035, color=muted, fontsize=12)
+    axes[0].set_ylabel("Core Temperature (°C)", color=muted, labelpad=10, fontsize=11)
+    fig.supxlabel("Clock Time", x=0.518, y=0.035, color=muted, fontsize=12)
     fig.savefig(HERE / "figure6.pdf", dpi=180)
     plt.close(fig)
 
