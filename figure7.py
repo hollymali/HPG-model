@@ -41,8 +41,8 @@ def main():
         ax.spines[["top", "right", "left"]].set_visible(False)
         ax.spines["bottom"].set_color("#9cabb5")
         ax.tick_params(colors=muted, length=0, pad=7)
-    axes[0].set_ylabel("Core temperature (°C)", fontsize=11, labelpad=10)
-    fig.supxlabel("Model clock time on day 6", y=.033, fontsize=12)
+    axes[0].set_ylabel("Core Temperature (°C)", fontsize=11, labelpad=10)
+    fig.supxlabel("Clock Time", y=.033, fontsize=12)
     fig.savefig(HERE / "figure7.pdf", metadata={"Title":"Figure 7 | Baseline and Menopause"})
     plt.close(fig)
 
