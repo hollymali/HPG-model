@@ -150,11 +150,20 @@ def scn_panel():
     # Make tick marks every 0.02 from 0.90 through 1.08. arange stops before 1.09.
     ticks = np.arange(0.9, 1.09, 0.02)
 
-    # Increasing the minimum reduces amplitude, so reverse both the axis and the data.
-    # [::-1] reads the amplitudes backward. [:, ::-1] reverses the columns in every power
-    # row so the colors still line up with their amplitudes.
+    # As the SCN minimum increases, amplitude decreases. We want smaller amplitudes
+    # on the left, so we reverse the amplitudes and their matching power columns.
     return plot_sweep(
+        # In [start:stop:step], the first colon separates start from stop, and
+        # the second separates stop from step. The stop index is excluded.
+        # In [::-1], start and stop are blank, so we use the whole array.
+        # The step of -1 means start at the last value and move backward one at a time.
+        # Example: [1.08, 1.00, 0.92] becomes [0.92, 1.00, 1.08].
         amplitude[::-1],
+        # In fold[rows, columns], the comma separates the row and column selections.
+        # Before the comma, : keeps every rhythm row in its original order.
+        # After the comma, ::-1 reverses the columns within each row.
+        # Example: a power row [4, 1, 0.2] becomes [0.2, 1, 4], so the power of 4
+        # stays paired with the amplitude 1.08 even though both moved to the right.
         fold[:, ::-1],
         # Label these positions as multiples and put the dashed reference line at 1.
         ticks=ticks,
