@@ -33,7 +33,11 @@ def bars(ax, periods, model, mice, title, ylabel):
         # 100% or a label with two decimal places from :.2f.
         labels = ["100%" if value == 100 else f"{value:.2f}%" for value in power]
         # Match the labels to the drawn bars in order and leave a three-point gap.
-        numbers = ax.bar_label(group, labels=labels, padding=3, fontsize=11.5)
+        # A white background keeps horizontal grid lines out of the numbers.
+        numbers = ax.bar_label(
+            group, labels=labels, padding=3, fontsize=11.5,
+            bbox=dict(facecolor="white", edgecolor="none", pad=0.4),
+        )
         # Nudge each number outward by two points so long percentages stay separate.
         for number in numbers:
             number.set_x(-2 if shift < 0 else 2)
@@ -60,11 +64,12 @@ def main():
     power = read_named_csv("rhythm_power.csv")
     # Select the entire period column by the exact spelling of its header.
     periods = power["period_h"]
-    # One row and two columns put the comparisons side by side. The figure
-    # size is in inches. Both panels have room for two percentages per period.
-    fig, (left, right) = plt.subplots(1, 2, figsize=(15.5, 4.85))
-    # Keep the headings and shared legend in one row above the plots.
-    fig.subplots_adjust(left=0.075, right=0.988, top=0.90, bottom=0.09, wspace=0.20)
+    # The wide, short page fits the manuscript row at the existing font sizes.
+    # figsize gives the full width and height in inches.
+    fig, (left, right) = plt.subplots(1, 2, figsize=(16.07, 3.24))
+    # Reserve space for the headings and hour labels. The middle gap leaves
+    # room for the manuscript's second panel letter.
+    fig.subplots_adjust(left=0.072, right=0.988, top=0.86, bottom=0.125, wspace=0.29)
 
     # The left plot uses a linear scale with the 24-hour rhythm set to 100%.
     # Pass the left plot and both strength columns in model-first order. Each number
@@ -105,7 +110,7 @@ def main():
     fig.legend(
         *left.get_legend_handles_labels(),
         loc="center right",
-        bbox_to_anchor=(0.988, 0.945),
+        bbox_to_anchor=(0.988, 0.927),
         borderaxespad=0,
         borderpad=0,
         handlelength=1.3,
