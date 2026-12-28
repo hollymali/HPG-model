@@ -20,20 +20,23 @@ def bars(ax, periods, model, mice, title, ylabel):
     # The loop runs twice. Python assigns the four items in the current tuple to the four
     # names after "for", in order.
     for shift, power, color, label in [
-        (-0.25, model, MODEL_BAR_COLOR, "Model"),
-        (0.25, mice, IVY_COLOR, "Cortes et al."),
+        (-0.23, model, MODEL_BAR_COLOR, "Model"),
+        (0.23, mice, IVY_COLOR, "Cortes et al."),
     ]:
         # One call pairs all shifted x-positions with their percentages to create the bars.
         # group stores the graphical bars, not their numeric percentage values.
-        # For example, the first pair is centered at -0.25 and +0.25 around x = 0. The
-        # third argument gives each bar a width of 0.415.
-        group = ax.bar(x + shift, power, 0.415, color=color, label=label)
+        # Centers at -0.23 and +0.23 with a width of 0.38 leave a gap of 0.08
+        # inside each pair and 0.16 between neighboring rhythms.
+        group = ax.bar(x + shift, power, 0.38, color=color, label=label)
         # Format each bar's percentage and place its label above the corresponding bar.
         # The expression in brackets builds a list. Each value gets either the short label
         # 100% or a label with two decimal places from :.2f.
         labels = ["100%" if value == 100 else f"{value:.2f}%" for value in power]
         # Match the labels to the drawn bars in order and leave a three-point gap.
-        ax.bar_label(group, labels=labels, padding=3, fontsize=11.5)
+        numbers = ax.bar_label(group, labels=labels, padding=3, fontsize=11.5)
+        # Nudge each number outward by two points so long percentages stay separate.
+        for number in numbers:
+            number.set_x(-2 if shift < 0 else 2)
     # Keep each outer pair just inside its end of the axis.
     ax.set_xlim(-0.52, len(periods) - 0.48)
     # Shift both headings left by 15% of the plot width to make room for the legend.
