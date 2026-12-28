@@ -36,8 +36,8 @@ def bars(ax, periods, model, mice, title, ylabel):
         ax.bar_label(group, labels=labels, padding=3, fontsize=11.5)
     # Keep each outer pair just inside its end of the axis.
     ax.set_xlim(-0.52, len(periods) - 0.48)
-    # Give this panel a bold heading and label its vertical axis with the supplied text.
-    ax.set_title(title, loc="left", pad=10, fontsize=16, weight="bold")
+    # Shift both headings left by 15% of the plot width to make room for the legend.
+    ax.set_title(title, loc="left", x=-0.15, pad=10, fontsize=16, weight="bold")
     ax.set_ylabel(ylabel, fontsize=13)
     # At each position in x, print the actual period followed by h. :g drops trailing
     # zeros.
@@ -60,8 +60,8 @@ def main():
     # One row and two columns put the comparisons side by side. The figure
     # size is in inches. Both panels have room for two percentages per period.
     fig, (left, right) = plt.subplots(1, 2, figsize=(15.5, 4.85))
-    # Leave room above the panels for one shared legend and between them for the y-axis.
-    fig.subplots_adjust(left=0.075, right=0.988, top=0.82, bottom=0.09, wspace=0.20)
+    # Keep the headings and shared legend in one row above the plots.
+    fig.subplots_adjust(left=0.075, right=0.988, top=0.90, bottom=0.09, wspace=0.20)
 
     # The left plot uses a linear scale with the 24-hour rhythm set to 100%.
     # Pass the left plot and both strength columns in model-first order. Each number
@@ -98,11 +98,16 @@ def main():
     # Extend the axis above the highest tick to leave room for bar labels.
     right.set_ylim(0, 34)
     # Both panels use the same colors. Take the legend entries from the left
-    # panel and center the shared legend above the two plots.
+    # panel and place them beside the right heading.
     fig.legend(
         *left.get_legend_handles_labels(),
-        loc="upper center",
-        bbox_to_anchor=(0.5, 1.01),
+        loc="center right",
+        bbox_to_anchor=(0.988, 0.945),
+        borderaxespad=0,
+        borderpad=0,
+        handlelength=1.3,
+        handletextpad=0.45,
+        columnspacing=1,
         ncol=2,
         frameon=False,
         fontsize=15,
