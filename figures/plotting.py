@@ -13,8 +13,8 @@ from MODEL import REFERENCE, SLEEP_END_CLOCK_H, SLEEP_START_CLOCK_H, START_CLOCK
 
 # __file__ is this script's path. resolve makes it absolute and parent gives its folder.
 HERE = Path(__file__).resolve().parent
-# With a Path, / joins folder names. This is where the CSV files live.
-DATA = HERE / "data"
+# HERE is figures/. Go up one level to the project folder, then into data/.
+DATA = HERE.parent / "data"
 # Look up the two reference exponents by name in the model's dictionary.
 LH_DEFAULT = REFERENCE["inhibition_exponent"]
 AMPLITUDE_DEFAULT = REFERENCE["n_amplitude_exponent"]

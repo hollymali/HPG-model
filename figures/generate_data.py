@@ -29,9 +29,9 @@ from MODEL import (
 # Bring in the target periods, sample spacing and two stages of frequency analysis.
 from rhythm_fft import PERIODS, SAMPLE_MINUTES, band_power, fft_power
 
-# __file__ points to this script. Resolve its full path, go up to its folder and join it
-# to the folder name "data" with /.
-DATA = Path(__file__).resolve().parent / "data"
+# The first .parent gives the figures/ folder containing this script. The second
+# goes up to the project folder, where / joins the path to the data/ folder.
+DATA = Path(__file__).resolve().parent.parent / "data"
 # arange(start, stop, step) gives 0, 7, 14, ... minutes and stops before minute 1440.
 LICINIO_MINUTES = np.arange(0, 24 * 60, 7)  # Observations start at 08:00.
 # Show the first day of each trace and use all three days for its spectrum.

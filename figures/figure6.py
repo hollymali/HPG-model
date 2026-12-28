@@ -9,10 +9,10 @@ import numpy as np
 
 # Use thermal as a short name for the module that defines the activity schedule.
 import TEMPERATURE_MODEL as thermal
-# Import the color choices, script folder, time-axis helper and table reader from
-# plotting.py.
+# Import the colors, data and output folders, clock labels and table reader.
 from plotting import (
     ACTIVITY_SHADE,
+    DATA,
     HERE,
     IVY_COLOR,
     NONPREGNANT_COLOR,
@@ -30,9 +30,9 @@ def mouse_day(filename, start_day):
     """Read one 24-hour recording from 15:00, aligned to 08:00 on the model clock."""
     # Start with an empty list. Each temperature we keep will add one entry.
     values = []
-    # Join the folder names and filename with /. "with" closes the file for us. utf-8-sig
+    # Join the data folder and filename with /. "with" closes the file for us. utf-8-sig
     # handles an optional text marker at the start of the header.
-    with (HERE / "data" / filename).open(encoding="utf-8-sig", newline="") as file:
+    with (DATA / filename).open(encoding="utf-8-sig", newline="") as file:
         # DictReader uses the column headings as keys so we can ask for row["days"] by
         # name.
         rows = csv.DictReader(file)
