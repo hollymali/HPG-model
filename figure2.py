@@ -1,15 +1,10 @@
 """Figure 2. E2 rhythm power across steepness, SCN and sleep sweeps."""
 
-# BytesIO acts like a temporary file in memory while we assemble the three panels.
-from io import BytesIO
-
 # Use plt for plotting and np for calculations on rows and columns of numbers.
 import matplotlib.pyplot as plt
 import numpy as np
 # withStroke draws the outline around a line.
 from matplotlib.patheffects import withStroke
-# These tools read, assemble, resize and position PDF pages.
-from pypdf import PdfReader, PdfWriter, Transformation
 
 # Import the dictionary of default model settings.
 from MODEL import REFERENCE
@@ -42,8 +37,8 @@ def sweep(name, baseline):
     # [1:] gives the remaining six rows, each containing the power
     # values for a different rhythm.
     axis, power = table[0], table[1:]
-    # == checks every setting for equality. flatnonzero finds the matching index and
-    # item() extracts that one number.
+    # == checks each setting. flatnonzero gives its position in the settings row.
+    # For example, if the third setting matches, item() extracts 2 (we count from 0).
     index = np.flatnonzero(axis == baseline).item()
     # : selects all periods. [index] keeps the baseline as a column with six rows. NumPy
     # divides each row by its own baseline across every setting. For instance, 30 divided
@@ -53,14 +48,15 @@ def sweep(name, baseline):
 
 # The * means that when calling this function, every argument
 # after the * must be specified by name (e.g. ticks=[1, 2, 3]).
-def plot_sweep(x, fold, *, ticks, labels, baseline, note, title, pad, xlabel):
+def plot_sweep(panel, x, fold, *, ticks, labels, baseline, note, title, pad, xlabel):
     """Draw one row per period and one column per parameter value."""
-    # fig is the page and ax is the plotting area. Let Matplotlib fit labels around it.
-    fig, ax = plt.subplots(figsize=(10, 4.5), layout="constrained")
+    # panel is one section of the page. ax is the plot we draw inside it.
+    ax = panel.subplots()
     # Remove the borders on the top and right.
     ax.spines[["top", "right"]].set_visible(False)
-    # Align the heading to the left. pad controls the gap above the plot.
-    ax.set_title(title, loc="left", fontsize=18, fontweight="bold", pad=pad)
+    # Align the heading to the left. Scale the gap above the plot by the same 1.2
+    # factor as the title (18 points × 1.2 = 21.6 points).
+    ax.set_title(title, loc="left", fontsize=21.6, fontweight="bold", pad=pad * 1.2)
 
     # Each row represents one period, with the one-hour rhythm at the top.
     # Make row positions 0 through 5, regardless of how far apart the actual periods are.
@@ -71,36 +67,34 @@ def plot_sweep(x, fold, *, ticks, labels, baseline, note, title, pad, xlabel):
     ax.set_yticks(rows, [f"{period:g}" for period in PERIODS])
     # Pair the horizontal tick positions with the text supplied by the caller.
     ax.set_xticks(ticks, labels)
-    # Reversing the vertical limits puts row zero at the top. Half a unit on each end
-    # keeps the outer cells fully visible.
+    # ylim lists the bottom and top of the plot in that order. With six periods,
+    # 5.5 goes at the bottom and -0.5 at the top, so row numbers increase downward.
+    # Row 0 is centered at 0 and extends from -0.5 to 0.5. The extra half unit at
+    # each end keeps the first and last rows fully visible.
     ax.set(ylim=(len(PERIODS) - 0.5, -0.5), xlabel=xlabel, ylabel="E2 rhythm period (h)")
 
-    # A white outline keeps the baseline visible on dark cells.
-    # Draw a thin dark dashed line at the baseline x value. A wider white stroke
-    # underneath outlines it.
+    # A wider white line underneath keeps the dashed baseline visible on dark cells.
     ax.axvline(
         baseline,
         color="#333333",
         linestyle="--",
-        linewidth=1,
-        path_effects=[withStroke(linewidth=2, foreground="white")],
+        linewidth=1.2,
+        path_effects=[withStroke(linewidth=2.4, foreground="white")],
     )
     # Use the data value for x and a fraction of the plot height for y. 1.02 places the
     # note just above the line.
     ax.text(baseline, 1.02, note, transform=ax.get_xaxis_transform(), ha="center", va="bottom")
     # Add the color key. pad controls its gap from the plot and aspect controls its
     # proportions.
-    add_colorbar(fig, ax, mesh, pad=0.025, aspect=19)
-    # Give this figure back to the function building the PDF.
-    return fig
+    add_colorbar(panel, ax, mesh, pad=0.025, aspect=19)
 
 
-def steepness_panel():
+def steepness_panel(panel):
     """Show one map per period on a shared fold-change scale."""
     # Unpack the two axes and six power maps. _ holds the unused nighttime amplitude map.
     lh, amplitude, fold, _ = steepness_grid()
     # Arrange six plots in two rows of three. sharex and sharey keep the scales aligned.
-    fig, axes = plt.subplots(2, 3, figsize=(12, 7), sharex=True, sharey=True, layout="constrained")
+    axes = panel.subplots(2, 3, sharex=True, sharey=True)
     # axes.flat visits the plots in row order. zip pairs each one with a period. enumerate
     # adds an index called band, starting at 0.
     for band, (ax, period) in enumerate(zip(axes.flat, PERIODS)):
@@ -127,19 +121,17 @@ def steepness_panel():
         # Hide two edges of each plot.
         ax.spines[["top", "right"]].set_visible(False)
     # The maps use the same scale, so the final mesh can supply the key for all six.
-    add_colorbar(fig, axes, mesh)
+    add_colorbar(panel, axes, mesh)
     # Give the whole group one x label, one y label and one title. The backslash-n starts
     # a new line in the y label.
-    fig.supxlabel("Steepness (Ovarian Sensitivity to LH)")
-    fig.supylabel("Steepness (GnRH pulse amplitude\nto KNDy neuropeptides)")
-    fig.suptitle("A. Steepness of Pulse Amplitude and Ovarian Sensitivity", fontweight="bold")
+    panel.supxlabel("Steepness (Ovarian Sensitivity to LH)")
+    panel.supylabel("Steepness (GnRH pulse amplitude\nto KNDy neuropeptides)")
+    panel.suptitle("A. Steepness of Pulse Amplitude and Ovarian Sensitivity", fontweight="bold")
     # Index [0, 1] is the middle plot in the first row. Center the legend just above it.
     axes[0, 1].legend(frameon=False, loc="lower center", bbox_to_anchor=(0.5, 1.08))
-    # Return the complete six-plot panel.
-    return fig
 
 
-def scn_panel():
+def scn_panel(panel):
     """Convert SCN minima to multiples of the baseline cosine amplitude."""
     # Read the minimum values and the power ratios relative to the default minimum.
     minima, fold = sweep("scn_sweep.csv", SCN_DEFAULT)
@@ -152,7 +144,8 @@ def scn_panel():
 
     # As the SCN minimum increases, amplitude decreases. We want smaller amplitudes
     # on the left, so we reverse the amplitudes and their matching power columns.
-    return plot_sweep(
+    plot_sweep(
+        panel,
         # In [start:stop:step], the first colon separates start from stop, and
         # the second separates stop from step. The stop index is excluded.
         # In [::-1], start and stop are blank, so we use the whole array.
@@ -177,7 +170,7 @@ def scn_panel():
     )
 
 
-def sleep_panel():
+def sleep_panel(panel):
     """A multiplier of 2 doubles the interval between pulses during sleep."""
     # Load the sleep multipliers and power ratios for the second sweep.
     multipliers, fold = sweep("sleep_sweep.csv", SLEEP_DEFAULT)
@@ -185,7 +178,8 @@ def sleep_panel():
     ticks = np.linspace(1, 2, 11)
     # The multipliers already increase from left to right. Keep the matching power columns
     # in their original order.
-    return plot_sweep(
+    plot_sweep(
+        panel,
         multipliers,
         fold,
         ticks=ticks,
@@ -201,56 +195,58 @@ def sleep_panel():
     )
 
 
-def panel_page(fig):
-    """Keep the vector labels and original panel dimensions without writing a file."""
-    # Create an empty in-memory file.
-    buffer = BytesIO()
-    # Draw this figure into it as a PDF with 300 dots per inch for the colored cells.
-    fig.savefig(buffer, format="pdf", dpi=300)
-    # Free the plot once its contents are in the buffer.
-    plt.close(fig)
-    # PDF pages are counted from zero. Return the first (and only) page.
-    return PdfReader(buffer).pages[0]
-
-
 def main():
-    """Stack panels A, B and C at equal width on a single page."""
-    # Build the three figures in reading order. Each inner call draws a figure and
-    # panel_page converts it to one PDF page.
-    pages = [
-        panel_page(steepness_panel()),
-        panel_page(scn_panel()),
-        panel_page(sleep_panel()),
-    ]
-    # Use the first page's width as the target. float converts the PDF measurement to a
-    # number Python can divide.
-    width = float(pages[0].mediabox.width)
-    # Calculate one resize factor per page. A half-width page would need a factor of 2.
-    scales = [width / float(page.mediabox.width) for page in pages]
-    # Pair pages with their factors and scale each height by the same amount as its width
-    # to preserve proportions.
-    heights = [scale * float(page.mediabox.height) for page, scale in zip(pages, scales)]
+    """Draw all three panels on one page and save it once."""
+    # The original page was 12 inches wide. Panel A was 7 inches tall, and the
+    # two sweeps were each 5.4 inches tall after resizing them to the same width.
+    width = 12
+    top_height = 7
+    sweep_height = 5.4
+    height = top_height + 2 * sweep_height
+    # figsize takes (width, height) in inches. "constrained" leaves room for labels.
+    fig = plt.figure(figsize=(width, height), layout="constrained")
+    # A tall page can make Matplotlib add extra space between the two rows of maps.
+    # Use the normal label padding without that extra gap.
+    fig.get_layout_engine().set(hspace=0)
 
-    # PDF coordinates start at the bottom left. Work downward from the top edge.
-    # Start a new PDF document.
-    writer = PdfWriter()
-    # The sum of the scaled heights is the height of the final page.
-    top = sum(heights)
-    # Create a blank page large enough to hold all three panels.
-    sheet = writer.add_blank_page(width=width, height=top)
-    # zip keeps each panel with its own scale and final height.
-    for page, scale, height in zip(pages, scales, heights):
-        # -= subtracts the panel height from top. This gives the bottom edge of this panel
-        # and the top edge for the next one.
-        top -= height
-        # Resize the panel and move it upward from the page origin to the calculated
-        # position.
-        placement = Transformation().scale(scale).translate(ty=top)
-        # Draw that panel on the shared sheet.
-        sheet.merge_transformed_page(page, placement)
+    # The original sweeps grew from 10 to 12 inches wide. Their 3-point margins
+    # grew by 20% too, so add 0.6 points of white space on each side.
+    # Divide by 72 to convert points to inches. The gap between them has two margins.
+    margin = 0.6 / 72
+    inner_height = sweep_height - 2 * margin
 
-    # Join the script folder with the filename and write the assembled PDF.
-    writer.write(HERE / "figure2.pdf")
+    # GridSpec divides the page into 6 rows and 3 columns. We specify the gaps
+    # ourselves, so set automatic vertical and horizontal spacing to zero.
+    grid = fig.add_gridspec(
+        6, 3, hspace=0, wspace=0,
+        height_ratios=[top_height, margin, inner_height, 2 * margin, inner_height, margin],
+        width_ratios=[margin, width - 2 * margin, margin],
+    )
+    # A subfigure is part of the same page with its own title, plots and colorbar.
+    # In grid[row, column], counting starts at 0. The colon takes all three columns.
+    top = fig.add_subfigure(grid[0, :])
+    # B and C use the middle column. Rows 1, 3 and 5 are the blank margins.
+    middle = fig.add_subfigure(grid[2, 1])
+    bottom = fig.add_subfigure(grid[4, 1])
+    steepness_panel(top)
+
+    # Keep the same 20% increase for the text, axes and ticks in B and C.
+    # For example, a 10-point tick label becomes 12 points. rc_context applies
+    # these settings only inside the indented block, so panel A stays unchanged.
+    with plt.rc_context({
+        "font.size": 12, "axes.linewidth": 0.96, "axes.labelpad": 4.8,
+        # size is the tick length, width is its thickness and pad is the gap to its label.
+        "xtick.major.size": 4.2, "ytick.major.size": 4.2,
+        "xtick.major.width": 0.96, "ytick.major.width": 0.96,
+        "xtick.major.pad": 4.2, "ytick.major.pad": 4.2,
+    }):
+        scn_panel(middle)
+        sleep_panel(bottom)
+
+    # Save all three panels at once. The colored cells use 300 dots per inch.
+    # Text and lines stay sharp when you zoom in. Close the figure to free memory.
+    fig.savefig(HERE / "figure2.pdf", dpi=300)
+    plt.close(fig)
 
 
 # Only build the PDF when this script is run directly.
