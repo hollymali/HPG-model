@@ -51,8 +51,8 @@ def sweep(name, baseline):
     return axis, power / power[:, [index]]
 
 
-# The bare * requires names for all remaining arguments so callers can tell the tick
-# positions, labels and other display settings apart.
+# The * means that when calling this function, every argument
+# after the * must be specified by name (e.g. ticks=[1, 2, 3]).
 def plot_sweep(x, fold, *, ticks, labels, baseline, note, title, pad, xlabel):
     """Draw one row per period and one column per parameter value."""
     # fig is the page and ax is the plotting area. Let Matplotlib fit labels around it.
