@@ -20,25 +20,25 @@ def bars(ax, periods, model, mice, title, ylabel):
     # The loop runs twice. Python assigns the four items in the current tuple to the four
     # names after "for", in order.
     for shift, power, color, label in [
-        (-0.235, model, MODEL_BAR_COLOR, "Model"),
-        (0.235, mice, IVY_COLOR, "Cortes et al."),
+        (-0.25, model, MODEL_BAR_COLOR, "Model"),
+        (0.25, mice, IVY_COLOR, "Cortes et al."),
     ]:
         # One call pairs all shifted x-positions with their percentages to create the bars.
         # group stores the graphical bars, not their numeric percentage values.
-        # For example, the first pair is centered at -0.235 and +0.235 around x = 0. The
+        # For example, the first pair is centered at -0.25 and +0.25 around x = 0. The
         # third argument gives each bar a width of 0.415.
         group = ax.bar(x + shift, power, 0.415, color=color, label=label)
         # Format each bar's percentage and place its label above the corresponding bar.
         # The expression in brackets builds a list. Each value gets either the short label
         # 100% or a label with two decimal places from :.2f.
         labels = ["100%" if value == 100 else f"{value:.2f}%" for value in power]
-        # Match the labels to the drawn bars in order and leave a four-point gap.
-        ax.bar_label(group, labels=labels, padding=4, fontsize=10)
+        # Match the labels to the drawn bars in order and leave a three-point gap.
+        ax.bar_label(group, labels=labels, padding=3, fontsize=11.5)
     # Keep each outer pair just inside its end of the axis.
     ax.set_xlim(-0.52, len(periods) - 0.48)
     # Give this panel a bold heading and label its vertical axis with the supplied text.
-    ax.set_title(title, loc="left", pad=10, fontsize=13, weight="bold")
-    ax.set_ylabel(ylabel)
+    ax.set_title(title, loc="left", pad=10, fontsize=16, weight="bold")
+    ax.set_ylabel(ylabel, fontsize=13)
     # At each position in x, print the actual period followed by h. :g drops trailing
     # zeros.
     ax.set_xticks(x, [f"{p:g} h" for p in periods], weight="bold")
@@ -48,7 +48,7 @@ def bars(ax, periods, model, mice, title, ylabel):
     # Hide three plot borders, leaving the bottom edge.
     ax.spines[["top", "right", "left"]].set_visible(False)
     # Hide the small tick marks while keeping their text seven points away.
-    ax.tick_params(length=0, pad=7)
+    ax.tick_params(length=0, pad=7, labelsize=12)
 
 
 # main reads the table once and calls bars separately for each comparison.
@@ -60,17 +60,8 @@ def main():
     # One row and two columns put the comparisons side by side. The figure
     # size is in inches. Both panels have room for two percentages per period.
     fig, (left, right) = plt.subplots(1, 2, figsize=(15.5, 4.85))
-    # Leave space for the heading above and for the second y-axis in the middle.
-    fig.subplots_adjust(left=0.065, right=0.986, top=0.755, bottom=0.09, wspace=0.175)
-    # Position the overall title near the upper left. ha aligns the text's left edge to x.
-    fig.suptitle(
-        "Core Temperature Rhythms Before and During Pregnancy",
-        x=0.017,
-        y=0.955,
-        ha="left",
-        fontsize=20,
-        weight="bold",
-    )
+    # Leave room above the panels for one shared legend and between them for the y-axis.
+    fig.subplots_adjust(left=0.075, right=0.988, top=0.82, bottom=0.09, wspace=0.20)
 
     # The left plot uses a linear scale with the 24-hour rhythm set to 100%.
     # Pass the left plot and both strength columns in model-first order. Each number
@@ -107,20 +98,19 @@ def main():
     # Extend the axis above the highest tick to leave room for bar labels.
     right.set_ylim(0, 34)
     # Both panels use the same colors. Take the legend entries from the left
-    # panel and put one shared legend to the right of the overall title.
+    # panel and center the shared legend above the two plots.
     fig.legend(
         *left.get_legend_handles_labels(),
-        loc="upper right",
-        bbox_to_anchor=(0.986, 0.971),
+        loc="upper center",
+        bbox_to_anchor=(0.5, 1.01),
         ncol=2,
         frameon=False,
-        fontsize=13,
+        fontsize=15,
     )
 
-    # Save the completed figure in the script's directory, then release it from memory.
-    # With a Path, / joins the folder and filename. dpi sets the resolution for any
-    # rasterized parts.
-    fig.savefig(HERE / "figure5.pdf", dpi=180)
+    # Embed TrueType fonts so the text stays scalable when the PDF is resized.
+    with plt.rc_context({"pdf.fonttype": 42}):
+        fig.savefig(HERE / "figure5.pdf")
     plt.close(fig)
 
 
