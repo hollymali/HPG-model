@@ -4,9 +4,30 @@
 
 [Feedback diagram](HPG_feedback.pdf) · [Hormone and temperature equations, parameters and sources](MODEL.docx)
 
-## Redraw a figure
+## Download and run the project
 
-Run `python -m pip install -r requirements.txt` once from the repository root. The figures use saved CSVs, so you can redraw any PDF without running a simulation. For example, `python -B figure5.py` writes `figure5.pdf`. All six scripts use [plotting.py](plotting.py).
+1. Open the [repository on GitHub](https://github.com/hollymali/HPG-model) and select **main**. Click **Code** → **Download ZIP** and extract the ZIP file.
+2. In your IDE (for example, VS Code or PyCharm), open the extracted folder that contains `requirements.txt`, the Python scripts and the `data/` folder. Keep these files and folders together so the scripts can find the data.
+3. Install [Python](https://www.python.org/downloads/) if needed, then select your Python interpreter in the IDE. Use Python 3.12 or newer. The example below was tested with Python 3.12. We recommend creating a virtual environment so the packages for this project stay separate from your other projects.
+4. Open a new terminal in your IDE, using the same Python environment. From the folder containing `requirements.txt`, run this command once per environment to install NumPy, Matplotlib and Joblib.
+
+   ```bash
+   python -m pip install -r requirements.txt
+   ```
+
+5. Open [figure5.py](figure5.py) and click **Run** in your IDE, or run the following command in the same terminal.
+
+   ```bash
+   python figure5.py
+   ```
+
+   Open `figure5.pdf` in the same folder as the script to see the result. Each run replaces the existing PDF there.
+
+If your terminal uses `python3` or `py` to launch the selected interpreter, use that command in place of `python` throughout this guide.
+
+## Run another figure
+
+Choose a script from the table and run it the same way. **Figures 1–6** use the saved CSV files in [data/](data/), so you can skip the lengthy simulations. **Figure 7** runs its own hormone and temperature simulations. All seven scripts use [plotting.py](plotting.py).
 
 | Figure | Script | What it shows |
 | --- | --- | --- |
@@ -16,10 +37,11 @@ Run `python -m pip install -r requirements.txt` once from the repository root. T
 | [4](figure4.pdf) | [figure4.py](figure4.py) | Nighttime E2 amplitude, ovarian E2 and sensitivity to LH |
 | [5](figure5.pdf) | [figure5.py](figure5.py) | Temperature rhythm power before and during pregnancy |
 | [6](figure6.pdf) | [figure6.py](figure6.py) | Two mouse recordings compared with model day 6 |
+| [7](figure7.pdf) | [figure7.py](figure7.py) | Baseline and menopause core temperature at two E2 half-saturation values |
 
-## Recompute the data
+## Recompute the data for Figures 1–6 (optional)
 
-Run `python -B generate_data.py` to rebuild all ten hormone and temperature CSVs in [data/](data/), then rerun the relevant figure scripts. **The full sweeps can take many hours.**
+Run `python generate_data.py` to overwrite the ten generated hormone and temperature CSVs in [data/](data/), then rerun the relevant figure scripts. **The full sweeps can take many hours.**
 
 ### Hormones · Figures 1–4
 
