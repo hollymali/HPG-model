@@ -1,98 +1,129 @@
-"""Figure 5. Plot temperature rhythm power as panels C and D of the manuscript figure."""
+"""Figure 5. Compare temperature rhythm power before and during pregnancy."""
 
+# plt is the short name for the plotting library. np supplies arrays we can shift with one
+# addition.
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.ticker import PercentFormatter
 
-# Use the repository's colors, output folder and CSV reader.
+# Reuse the script folder, bar colors and table reader from plotting.py.
 from plotting import HERE, IVY_COLOR, MODEL_BAR_COLOR, read_named_csv
 
 
-def bars(ax, periods, model, mice):
-    """Draw one pair of bars per rhythm, with the model on the left."""
-    # Put the five pairs at equally spaced positions, even though the periods
-    # themselves are unevenly spaced (24, 12, 8, 6 and 4 hours).
+# This function draws one panel. ax tells it where to draw. The other inputs supply the
+# periods, percentages and text.
+def bars(ax, periods, model, mice, title, ylabel):
+    """Show mouse and model percentages side by side at each period."""
+    # Give each rhythm an equally spaced horizontal position (0, 1, 2, ...).
     x = np.arange(len(periods))
-    # Each pass draws one data series. The shift moves each bar away from
-    # the center of its pair so the two numbers above it have room.
+    # Each tuple holds the shift, full percentage array, color and label for one dataset.
+    # Put the model on the left of each pair, as in Figure 1.
+    # The loop runs twice. Python assigns the four items in the current tuple to the four
+    # names after "for", in order.
     for shift, power, color, label in [
-        (-0.245, model, MODEL_BAR_COLOR, "Model"),
-        (0.245, mice, IVY_COLOR, "Cortes et al."),
+        (-0.235, model, MODEL_BAR_COLOR, "Model"),
+        (0.235, mice, IVY_COLOR, "Cortes et al."),
     ]:
-        group = ax.bar(x + shift, power, width=0.415, color=color, label=label)
-        # The y-axis carries the percent signs. Keep two decimal places so
-        # small values such as 0.04 remain visible even on a very short bar.
-        labels = ["100" if value == 100 else f"{value:.2f}" for value in power]
-        ax.bar_label(group, labels=labels, padding=1.85, fontsize=6.9)
-
-    # Leave a small margin outside the first and last pairs.
-    ax.set_xlim(-0.5, len(periods) - 0.5)
-    # Put the unit beside each period, as in the original Figure 5.
-    ax.set_xticks(x, [f"{period:g} h" for period in periods], weight="bold")
-    # The table already stores percentages, so a value of 100 means 100%.
-    ax.yaxis.set_major_formatter(PercentFormatter(xmax=100, decimals=0))
-    # Keep the bottom axis and horizontal grid lines, without tick marks.
-    ax.tick_params(length=0, pad=4, labelsize=8)
-    ax.spines[["top", "right", "left"]].set_visible(False)
+        # One call pairs all shifted x-positions with their percentages to create the bars.
+        # group stores the graphical bars, not their numeric percentage values.
+        # For example, the first pair is centered at -0.235 and +0.235 around x = 0. The
+        # third argument gives each bar a width of 0.415.
+        group = ax.bar(x + shift, power, 0.415, color=color, label=label)
+        # Format each bar's percentage and place its label above the corresponding bar.
+        # The expression in brackets builds a list. Each value gets either the short label
+        # 100% or a label with two decimal places from :.2f.
+        labels = ["100%" if value == 100 else f"{value:.2f}%" for value in power]
+        # Match the labels to the drawn bars in order and leave a four-point gap.
+        ax.bar_label(group, labels=labels, padding=4, fontsize=10)
+    # Keep each outer pair just inside its end of the axis.
+    ax.set_xlim(-0.52, len(periods) - 0.48)
+    # Give this panel a bold heading and label its vertical axis with the supplied text.
+    ax.set_title(title, loc="left", pad=10, fontsize=13, weight="bold")
+    ax.set_ylabel(ylabel)
+    # At each position in x, print the actual period followed by h. :g drops trailing
+    # zeros.
+    ax.set_xticks(x, [f"{p:g} h" for p in periods], weight="bold")
+    # Draw grid lines behind the bars and restrict them to the y ticks.
     ax.set_axisbelow(True)
-    ax.grid(axis="y", color="#dbe4e9", linewidth=0.42)
+    ax.grid(axis="y", color="#dbe4e9")
+    # Hide three plot borders, leaving the bottom edge.
+    ax.spines[["top", "right", "left"]].set_visible(False)
+    # Hide the small tick marks while keeping their text seven points away.
+    ax.tick_params(length=0, pad=7)
 
 
-def panel(fig, start, letter, title):
-    """Make one plot and its heading in the left or right half of the page."""
-    # All positions are fractions of the full page. The left half starts at
-    # 0 and the right half at 0.5. Align the title with the vertical axis.
-    left = start + 0.061
-    fig.text(start + 0.007, 0.977, letter, fontsize=18.5, weight="bold", va="top")
-    fig.text(left, 0.95, title, fontsize=9.6, weight="bold", va="top")
-    # The four entries give the plot's left edge, bottom edge, width and height.
-    return fig.add_axes([left, 0.124, 0.426, 0.705])
-
-
+# main reads the table once and calls bars separately for each comparison.
 def main():
-    # Read the saved percentages once. Both panels use the same rhythm periods.
+    # Load already-calculated FFT percentages; columns are accessible by their CSV names.
     power = read_named_csv("rhythm_power.csv")
+    # Select the entire period column by the exact spelling of its header.
     periods = power["period_h"]
-    # Use Matplotlib's default font and embed the text in the vector PDF.
-    with plt.rc_context({"pdf.fonttype": 42}):
-        # The two panels together occupy one full-width manuscript row, in inches.
-        fig = plt.figure(figsize=(7.2, 1.98))
+    # One row and two columns put the comparisons side by side. The figure
+    # size is in inches. Both panels have room for two percentages per period.
+    fig, (left, right) = plt.subplots(1, 2, figsize=(15.5, 4.85))
+    # Leave space for the heading above and for the second y-axis in the middle.
+    fig.subplots_adjust(left=0.065, right=0.986, top=0.755, bottom=0.09, wspace=0.175)
+    # Position the overall title near the upper left. ha aligns the text's left edge to x.
+    fig.suptitle(
+        "Core Temperature Rhythms Before and During Pregnancy",
+        x=0.017,
+        y=0.955,
+        ha="left",
+        fontsize=20,
+        weight="bold",
+    )
 
-        # C compares each nonpregnant rhythm with the same group's 24-hour power.
-        left = panel(fig, 0, "C", "Nonpregnant Power Relative to 24 h")
-        bars(left, periods, power["model_strength_pct"], power["mouse_strength_pct"])
-        left.set_yticks([0, 50, 100])
-        left.set_ylim(0, 116)  # Leave room for both numbers above the 100% bars.
+    # The left plot uses a linear scale with the 24-hour rhythm set to 100%.
+    # Pass the left plot and both strength columns in model-first order. Each number
+    # compares a period's power with that same group's 24-hour power.
+    bars(
+        left,
+        periods,
+        power["model_strength_pct"],
+        power["mouse_strength_pct"],
+        "Nonpregnant Power Relative to 24 h",
+        "Power Relative to 24 h",
+    )
+    # The first list gives numeric positions and the second list gives the labels to show
+    # there.
+    left.set_yticks([50, 100], ["50%", "100%"])
+    left.set_ylim(0, 112)  # Leave space for labels above the 100% bars.
 
-        # D compares late pregnancy with nonpregnancy at each individual period.
-        right = panel(fig, 0.5, "D", "Power Retained in Late Pregnancy")
-        bars(right, periods, power["model_retained_pct"], power["mouse_retained_pct"])
-        right.set_yticks([0, 10, 20, 30])
-        right.set_ylim(0, 30)
+    # The right plot shows the percentage of control power retained in pregnancy.
+    # Reuse the drawing function with different columns. Each percentage now compares
+    # pregnancy with control at the same period.
+    bars(
+        right,
+        periods,
+        power["model_retained_pct"],
+        power["mouse_retained_pct"],
+        "Power Retained in Late Pregnancy",
+        "Power Retained",
+    )
+    # Use fixed 5-percentage-point intervals from 0% through 30%.
+    # arange starts at 0, adds 5 each time and stops before 31, so 30 is included.
+    ticks = np.arange(0, 31, 5)
+    # Pair the tick positions with labels like 5% and 10%.
+    right.set_yticks(ticks, [f"{v:g}%" for v in ticks])
+    # Extend the axis above the highest tick to leave room for bar labels.
+    right.set_ylim(0, 34)
+    # Both panels use the same colors. Take the legend entries from the left
+    # panel and put one shared legend to the right of the overall title.
+    fig.legend(
+        *left.get_legend_handles_labels(),
+        loc="upper right",
+        bbox_to_anchor=(0.986, 0.971),
+        ncol=2,
+        frameon=False,
+        fontsize=13,
+    )
 
-        # Keep each legend away from its panel's tallest bars. The anchor
-        # coordinates are fractions of the plot area, with y=1 at the top.
-        for ax, corner, anchor_x in [
-            (left, "upper right", 0.988),
-            (right, "upper left", 0.015),
-        ]:
-            ax.legend(
-                loc=corner,
-                bbox_to_anchor=(anchor_x, 0.972),
-                ncol=2,
-                fontsize=8.2,
-                handlelength=1.35,
-                handletextpad=0.46,
-                columnspacing=1.15,
-                borderpad=0.2,
-                borderaxespad=0,
-                frameon=False,
-            )
-
-        # Save beside this script so the output path stays the same in any IDE.
-        fig.savefig(HERE / "figure5.pdf")
-        plt.close(fig)
+    # Save the completed figure in the script's directory, then release it from memory.
+    # With a Path, / joins the folder and filename. dpi sets the resolution for any
+    # rasterized parts.
+    fig.savefig(HERE / "figure5.pdf", dpi=180)
+    plt.close(fig)
 
 
+# Run main only when this file is executed directly.
 if __name__ == "__main__":
     main()
