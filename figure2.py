@@ -38,8 +38,9 @@ def sweep(name, baseline):
     """Divide each period's power by its value at the baseline setting."""
     # read_csv returns a separate array for each CSV column.
     table = read_csv(name)
-    # [0] gives the tested settings. [1:] gives the remaining columns as six rows of
-    # powers, one per period.
+    # [0] gives the first row, containing the tested parameter settings.
+    # [1:] gives the remaining six rows, each containing the power
+    # values for a different rhythm.
     axis, power = table[0], table[1:]
     # == checks every setting for equality. flatnonzero finds the matching index and
     # item() extracts that one number.
