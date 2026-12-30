@@ -51,7 +51,7 @@ def main():
     ]:
         # Plot model time against concentration. lw sets line width and label supplies the
         # legend text.
-        ax.plot(hours, model, color=color, label="Model", lw=1.5)
+        ax.plot(hours, model, color=color, label="Model", lw=2.5)
         # Use the same horizontal positions for the gray curve. interp joins the
         # seven-minute observations with straight lines to estimate values at those
         # positions.
@@ -70,18 +70,19 @@ def main():
         ax.legend(frameon=False, ncol=2, loc=location)
 
     # The observed spectrum uses one recorded day repeated three times.
-    # Pass the bottom plot, whole-hour period labels, the two power arrays and their
-    # legend details to the shared bar function. astype(int) converts the period numbers
-    # to integers.
+    # [::-1] reads each array backward so 24 h comes first. Reverse both power
+    # arrays with the periods to keep each pair of bars under the correct label.
     power_bars(
         power_ax,
-        periods.astype(int),
-        model_power,
-        observed_power,
+        periods[::-1].astype(int),
+        model_power[::-1],
+        observed_power[::-1],
         "Model",
         "Licinio et al. (one day repeated)",
         LICINIO_COLOR,
     )
+    # Center the legend so it clears the label above the 24-hour model bar.
+    power_ax.get_legend().set_loc("upper center")
     # Explain the range of periods included in each bar.
     power_ax.set_xlabel("Target period (h) with ±10% bands")
     # Leave room above and below the bars for their labels.
